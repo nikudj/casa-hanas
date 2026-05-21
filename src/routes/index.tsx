@@ -30,20 +30,51 @@ function Index() {
   // Load list of images
   useEffect(() => {
     let cancelled = false;
+    const IMG_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
     async function load() {
       let list: string[] = [];
       if (search.images) {
         list = search.images.split(",").map((s: string) => s.trim()).filter(Boolean);
       } else {
+        // 1) Try directory listing (works when the web server has autoindex on,
+        //    e.g. nginx, Apache, `python -m http.server`). Home Assistant's
+        //    /local/ does NOT autoindex — for that case use manifest.json.
         try {
-          const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
+          const res = await fetch(`${folder}/`, { cache: "no-store" });
           if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data)) list = data;
-            else if (Array.isArray(data.images)) list = data.images;
+            const ct = res.headers.get("content-type") || "";
+            if (ct.includes("html")) {
+              const html = await res.text();
+              const hrefs = Array.from(
+                html.matchAll(/href\s*=\s*["']([^"']+)["']/gi),
+              ).map((m) => m[1]);
+              list = hrefs
+                .filter((h) => IMG_RE.test(h))
+                .map((h) => {
+                  try {
+                    return decodeURIComponent(h.split("/").pop() || h);
+                  } catch {
+                    return h.split("/").pop() || h;
+                  }
+                });
+            }
           }
         } catch {
           // ignore
+        }
+
+        // 2) Fall back to manifest.json
+        if (list.length === 0) {
+          try {
+            const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
+            if (res.ok) {
+              const data = await res.json();
+              if (Array.isArray(data)) list = data;
+              else if (Array.isArray(data.images)) list = data.images;
+            }
+          } catch {
+            // ignore
+          }
         }
       }
       list = list.map((name) =>
@@ -59,7 +90,7 @@ function Index() {
         setImages(list);
         if (list.length === 0) {
           setError(
-            `No images found. Drop files into ${folder}/ and list them in ${folder}/manifest.json, or use ?images=a.jpg,b.jpg`,
+            `No images found in ${folder}/. If your web server has directory listing disabled (Home Assistant does), list files in ${folder}/manifest.json, or pass ?images=a.jpg,b.jpg`,
           );
         }
       }
@@ -120,6 +151,27 @@ function Index() {
           }}
         />
       ))}
+
+      <div className="brand">
+        <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <path
+            d="M32 3 L58 12 V31 C58 46 47 56 32 61 C17 56 6 46 6 31 V12 Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M19 34 L32 22 L45 34 V46 H37 V37 H27 V46 H19 Z"
+            fill="currentColor"
+          />
+          <rect x="29" y="14" width="6" height="8" fill="currentColor" opacity="0.85" />
+        </svg>
+        <div className="brand-text">
+          <span className="brand-casa">Casa</span>
+          <span className="brand-hanas">HANAS</span>
+        </div>
+      </div>
 
       {showClock && images.length > 0 && (
         <div className="overlay">

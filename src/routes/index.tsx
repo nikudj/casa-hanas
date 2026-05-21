@@ -33,7 +33,7 @@ function Index() {
     async function load() {
       let list: string[] = [];
       if (search.images) {
-        list = search.images.split(",").map((s) => s.trim()).filter(Boolean);
+        list = search.images.split(",").map((s: string) => s.trim()).filter(Boolean);
       } else {
         try {
           const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });

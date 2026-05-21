@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import logoUrl from "@/assets/casa-hanas-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -153,20 +154,7 @@ function Index() {
       ))}
 
       <div className="brand">
-        <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-          <path
-            d="M32 3 L58 12 V31 C58 46 47 56 32 61 C17 56 6 46 6 31 V12 Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M19 34 L32 22 L45 34 V46 H37 V37 H27 V46 H19 Z"
-            fill="currentColor"
-          />
-          <rect x="29" y="14" width="6" height="8" fill="currentColor" opacity="0.85" />
-        </svg>
+        <img src={logoUrl} alt="Casa HANAS" className="brand-mark" width={80} height={80} />
         <div className="brand-text">
           <span className="brand-casa">Casa</span>
           <span className="brand-hanas">HANAS</span>

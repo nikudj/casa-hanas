@@ -12,6 +12,7 @@ export const Route = createFileRoute("/")({
     shuffle: s.shuffle === "1" || s.shuffle === "true" || s.shuffle === true ? true : false,
     clock: s.clock === "0" || s.clock === "false" || s.clock === false ? false : true,
     kenburns: s.kenburns === "0" || s.kenburns === "false" || s.kenburns === false ? false : true,
+    refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
   }),
 });
 
@@ -22,24 +23,22 @@ function Index() {
   const fit = search.fit ?? "cover";
   const showClock = search.clock;
   const kenburns = search.kenburns;
+  const refreshMs = Math.max(5, search.refresh ?? 30) * 1000;
 
   const [images, setImages] = useState<string[]>([]);
   const [idx, setIdx] = useState(0);
   const [now, setNow] = useState(new Date());
   const [error, setError] = useState<string | null>(null);
 
-  // Load list of images
+  // Load list of images (initial load + periodic refresh)
   useEffect(() => {
     let cancelled = false;
     const IMG_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
-    async function load() {
+    async function fetchList(): Promise<string[]> {
       let list: string[] = [];
       if (search.images) {
         list = search.images.split(",").map((s: string) => s.trim()).filter(Boolean);
       } else {
-        // 1) Try directory listing (works when the web server has autoindex on,
-        //    e.g. nginx, Apache, `python -m http.server`). Home Assistant's
-        //    /local/ does NOT autoindex — for that case use manifest.json.
         try {
           const res = await fetch(`${folder}/`, { cache: "no-store" });
           if (res.ok) {
@@ -60,56 +59,73 @@ function Index() {
                 });
             }
           }
-        } catch {
-          // ignore
-        }
-
-        // 2) Fall back to manifest.json
+        } catch {}
         if (list.length === 0) {
           try {
-            const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
+            const res = await fetch(`${folder}/manifest.json?t=${Date.now()}`, { cache: "no-store" });
             if (res.ok) {
               const data = await res.json();
               if (Array.isArray(data)) list = data;
               else if (Array.isArray(data.images)) list = data.images;
             }
-          } catch {
-            // ignore
-          }
+          } catch {}
         }
       }
       list = list.map((name) =>
         name.startsWith("http") || name.startsWith("/") ? name : `${folder}/${name}`,
       );
-      if (search.shuffle) {
-        for (let i = list.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [list[i], list[j]] = [list[j], list[i]];
-        }
-      }
-      if (!cancelled) {
-        setImages(list);
-        if (list.length === 0) {
-          setError(
-            `No images found in ${folder}/. If your web server has directory listing disabled (Home Assistant does), list files in ${folder}/manifest.json, or pass ?images=a.jpg,b.jpg`,
-          );
-        }
+      return list;
+    }
+
+    function shuffleInPlace(arr: string[]) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
       }
     }
-    load();
+
+    async function loadAndApply(initial: boolean) {
+      const list = await fetchList();
+      if (cancelled) return;
+      setImages((prev) => {
+        // Compare ignoring order to detect real changes
+        const sameSet =
+          prev.length === list.length &&
+          [...prev].sort().join("|") === [...list].sort().join("|");
+        if (!initial && sameSet) return prev;
+        const next = list.slice();
+        if (search.shuffle) shuffleInPlace(next);
+        return next;
+      });
+      if (list.length === 0) {
+        setError(
+          `No images found in ${folder}/. If your web server has directory listing disabled (Home Assistant does), list files in ${folder}/manifest.json, or pass ?images=a.jpg,b.jpg`,
+        );
+      } else {
+        setError(null);
+      }
+    }
+
+    loadAndApply(true);
+    const poll = window.setInterval(() => loadAndApply(false), refreshMs);
     return () => {
       cancelled = true;
+      window.clearInterval(poll);
     };
-  }, [folder, search.images, search.shuffle]);
+  }, [folder, search.images, search.shuffle, refreshMs]);
 
-  // Advance slides
+  // Advance slides; clamp idx if list shrinks
   useEffect(() => {
+    if (idx >= images.length && images.length > 0) {
+      setIdx(0);
+      return;
+    }
     if (images.length < 2) return;
     const t = window.setInterval(() => {
       setIdx((i) => (i + 1) % images.length);
     }, interval);
     return () => window.clearInterval(t);
-  }, [images, interval]);
+  }, [images, interval, idx]);
 
   // Clock tick
   useEffect(() => {

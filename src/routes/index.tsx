@@ -13,6 +13,8 @@ export const Route = createFileRoute("/")({
     clock: s.clock === "0" || s.clock === "false" || s.clock === false ? false : true,
     kenburns: s.kenburns === "0" || s.kenburns === "false" || s.kenburns === false ? false : true,
     refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
+    start: typeof s.start === "string" ? Number(s.start) : typeof s.start === "number" ? s.start : undefined,
+    end: typeof s.end === "string" ? Number(s.end) : typeof s.end === "number" ? s.end : undefined,
   }),
 });
 
@@ -24,11 +26,21 @@ function Index() {
   const showClock = search.clock;
   const kenburns = search.kenburns;
   const refreshMs = Math.max(5, search.refresh ?? 30) * 1000;
+  const startHour = search.start ?? 7;   // active from 07:00
+  const endHour = search.end ?? 22;      // until 22:00
 
   const [images, setImages] = useState<string[]>([]);
   const [idx, setIdx] = useState(0);
   const [now, setNow] = useState(new Date());
   const [error, setError] = useState<string | null>(null);
+
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const active =
+    startHour === endHour
+      ? true
+      : startHour < endHour
+        ? hour >= startHour && hour < endHour
+        : hour >= startHour || hour < endHour;
 
   // Load list of images (initial load + periodic refresh)
   useEffect(() => {
@@ -127,12 +139,11 @@ function Index() {
     return () => window.clearInterval(t);
   }, [images, interval, idx]);
 
-  // Clock tick
+  // Clock tick (always running so active-hours toggle works even with clock hidden)
   useEffect(() => {
-    if (!showClock) return;
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
-  }, [showClock]);
+  }, []);
 
   // Preload next image
   useEffect(() => {
@@ -158,7 +169,7 @@ function Index() {
 
   return (
     <div className="screensaver">
-      {images.map((src, i) => (
+      {active && images.map((src, i) => (
         <div
           key={src + i}
           className={`slide ${i === idx ? "slide-active" : ""} ${kenburns ? "slide-kenburns" : ""}`}
@@ -169,22 +180,22 @@ function Index() {
         />
       ))}
 
-      <div className="brand">
+      {active && <div className="brand">
         <img src={logoUrl} alt="Casa HANAS" className="brand-mark" width={80} height={80} />
         <div className="brand-text">
           <span className="brand-casa">Casa</span>
           <span className="brand-hanas">HANAS</span>
         </div>
-      </div>
+      </div>}
 
-      {showClock && images.length > 0 && (
+      {active && showClock && images.length > 0 && (
         <div className="overlay">
           <div className="time">{timeStr}</div>
           <div className="date">{dateStr}</div>
         </div>
       )}
 
-      {error && (
+      {active && error && (
         <div className="empty">
           <h1>Photo Screensaver</h1>
           <p>{error}</p>

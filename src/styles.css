@@ -246,10 +246,10 @@ html, body, #root { height: 100%; margin: 0; }
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .brand-mark {
-  width: 7vmin;
-  height: 7vmin;
-  color: #fff;
+  width: 80px;
+  height: 80px;
   flex-shrink: 0;
+  object-fit: contain;
 }
 .brand-text {
   display: flex;

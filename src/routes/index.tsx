@@ -29,6 +29,11 @@ function Index() {
   const startHour = search.start ?? 7;   // active from 07:00
   const endHour = search.end ?? 22;      // until 22:00
 
+  const [images, setImages] = useState<string[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [now, setNow] = useState(new Date());
+  const [error, setError] = useState<string | null>(null);
+
   const hour = now.getHours() + now.getMinutes() / 60;
   const active =
     startHour === endHour
@@ -36,11 +41,6 @@ function Index() {
       : startHour < endHour
         ? hour >= startHour && hour < endHour
         : hour >= startHour || hour < endHour;
-
-  const [images, setImages] = useState<string[]>([]);
-  const [idx, setIdx] = useState(0);
-  const [now, setNow] = useState(new Date());
-  const [error, setError] = useState<string | null>(null);
 
   // Load list of images (initial load + periodic refresh)
   useEffect(() => {

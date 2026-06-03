@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
     interval: typeof s.interval === "string" ? Number(s.interval) : typeof s.interval === "number" ? s.interval : undefined,
     fit: (s.fit === "contain" || s.fit === "cover") ? s.fit : undefined,
     shuffle: s.shuffle === "1" || s.shuffle === "true" || s.shuffle === true ? true : false,
-    clock: s.clock === "0" || s.clock === "false" || s.clock === false ? false : true,
+    clock: s.clock === "1" || s.clock === "true" || s.clock === true ? true : false,
     kenburns: s.kenburns === "0" || s.kenburns === "false" || s.kenburns === false ? false : true,
     refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
     start: typeof s.start === "string" ? Number(s.start) : typeof s.start === "number" ? s.start : undefined,

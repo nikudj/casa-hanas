@@ -181,7 +181,7 @@ function Index() {
         />
       ))}
 
-      {active && <div className="brand">
+      {<div className="brand">
         <img src={logoUrl} alt="Casa HANAS" className="brand-mark" width={80} height={80} />
         <div className="brand-text">
           <span className="brand-casa">Casa</span>

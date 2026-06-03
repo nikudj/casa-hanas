@@ -22,8 +22,8 @@ function Index() {
   const search = Route.useSearch();
   const folder = search.folder ?? "/images";
   const interval = Math.max(2, search.interval ?? 8) * 1000;
-  const fit = search.fit ?? "cover";
-  const showClock = search.clock;
+  const fit = search.fit ?? "contain";
+  const showClock = search.clock === true ? true : false;
   const kenburns = search.kenburns;
   const refreshMs = Math.max(5, search.refresh ?? 30) * 1000;
   const startHour = search.start ?? 7;   // active from 07:00

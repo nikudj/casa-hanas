@@ -24,7 +24,8 @@ function Index() {
   const interval = Math.max(2, search.interval ?? 8) * 1000;
   const fit = search.fit ?? "contain";
   const showClock = search.clock === true ? true : false;
-  const kenburns = search.kenburns;
+  // Ken Burns zooms past 1.0, which crops the image. Only allow it with cover.
+  const kenburns = search.kenburns && fit === "cover";
   const refreshMs = Math.max(5, search.refresh ?? 30) * 1000;
   const startHour = search.start ?? 7;   // active from 07:00
   const endHour = search.end ?? 22;      // until 22:00

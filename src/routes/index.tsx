@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import logoUrl from "@/assets/casa-hanas-logo.png";
+import logoUrl from "@/assets/casa-hanas-logo-v2.png";
 
 export const Route = createFileRoute("/")({
   component: Index,

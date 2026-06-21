@@ -225,8 +225,9 @@ function Index() {
 }
 
 function VremePage({ city }: { city: string }) {
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    setNow(new Date());
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, []);
@@ -244,26 +245,28 @@ function VremePage({ city }: { city: string }) {
     staleTime: 30 * 60 * 1000,
   });
 
-  const timeStr = now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-  const dateStr = now.toLocaleDateString("ro-RO", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const timeStr = now
+    ? now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })
+    : "";
+  const dateStr = now
+    ? now.toLocaleDateString("ro-RO", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
 
   return (
-    <div className="vreme-page">
-      <header className="vreme-header">
-        <div className="vreme-brand">
-          <img src={logoUrl} alt="Casa HANAS" width={56} height={56} />
-          <span>CASA HANAS</span>
+    <div className="screensaver vreme-screensaver">
+      <div className="brand">
+        <img src={logoUrl} alt="Casa HANAS" className="brand-mark" width={80} height={80} />
+        <div className="brand-text">
+          <span className="brand-casa">Casa</span>
+          <span className="brand-hanas">HANAS</span>
         </div>
-        <div className="vreme-clock">
-          <div className="vreme-time">{timeStr}</div>
-          <div className="vreme-date">{dateStr}</div>
-        </div>
-      </header>
+      </div>
+
       <main className="vreme-main">
         <section className="vreme-weather">
           {weather.isLoading && <div className="vreme-loading">Se încarcă vremea…</div>}
@@ -276,6 +279,13 @@ function VremePage({ city }: { city: string }) {
           {calendar.data && <CalendarCard data={calendar.data} />}
         </section>
       </main>
+
+      {now && (
+        <div className="overlay" suppressHydrationWarning>
+          <div className="time">{timeStr}</div>
+          <div className="date">{dateStr}</div>
+        </div>
+      )}
     </div>
   );
 }

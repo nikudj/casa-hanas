@@ -6,13 +6,15 @@
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-// Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-// @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
+// Detect Lovable sandbox builds — those force Cloudflare/nitro and conflict
+// with TanStack Start's SPA prerender. Outside the sandbox (your local
+// `bun run build`), nitro is skipped, so we can safely emit a fully static
+// SPA with a real dist/client/index.html that any web host can serve.
+const isSandbox =
+  process.env.LOVABLE_SANDBOX === "1" || !!process.env.SANDBOX;
+
 export default defineConfig({
-  tanstackStart: {
-    spa: {
-      enabled: true,
-      prerender: { enabled: false },
-    },
-  },
+  tanstackStart: isSandbox
+    ? { server: { entry: "server" } }
+    : { spa: { enabled: true } },
 });

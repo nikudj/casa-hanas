@@ -366,11 +366,18 @@ function CalendarCard({ data }: { data: import("@/lib/vreme.functions").Calendar
         {data.info && <div className="calendar-card-info">{data.info}</div>}
       </div>
       <ul className="calendar-card-list">
-        {[...data.titles].sort((a, b) => Number(b.highlight) - Number(a.highlight)).map((t, i) => (
-          <li key={i} className={t.highlight ? "calendar-title is-highlight" : "calendar-title"}>
-            {t.text}
-          </li>
-        ))}
+        {data.titles.map((t, i) => {
+          const tone = /\(✝\)|duminic[aă]/i.test(t.text)
+            ? "red"
+            : /✝/.test(t.text)
+              ? "blue"
+              : "black";
+          return (
+            <li key={i} className={`calendar-title tone-${tone}`}>
+              {t.text}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

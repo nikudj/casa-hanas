@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import logoUrl from "@/assets/casa-hanas-logo-v3.png";
+import { getWeather, getCalendar } from "@/lib/vreme.functions";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -9,16 +11,23 @@ export const Route = createFileRoute("/")({
     folder: typeof s.folder === "string" ? s.folder : undefined,
     interval: typeof s.interval === "string" ? Number(s.interval) : typeof s.interval === "number" ? s.interval : undefined,
     fit: (s.fit === "contain" || s.fit === "cover") ? s.fit : undefined,
-    shuffle: s.shuffle === "1" || s.shuffle === "true" || s.shuffle === true ? true : false,
-    clock: s.clock === "1" || s.clock === "true" || s.clock === true ? true : false,
-    kenburns: s.kenburns === "0" || s.kenburns === "false" || s.kenburns === false ? false : true,
+    shuffle: toBool(s.shuffle, false),
+    clock: toBool(s.clock, false),
+    kenburns: toBool(s.kenburns, true),
     refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
     start: typeof s.start === "string" ? Number(s.start) : typeof s.start === "number" ? s.start : undefined,
     end: typeof s.end === "string" ? Number(s.end) : typeof s.end === "number" ? s.end : undefined,
-    vreme: s.vreme === "" || s.vreme === "1" || s.vreme === "true" || s.vreme === true ? true : false,
+    vreme: toBool(s.vreme, false),
     city: typeof s.city === "string" ? s.city : undefined,
   }),
 });
+
+function toBool(v: unknown, def: boolean): boolean {
+  if (v === undefined || v === null || v === "") return def;
+  if (v === true || v === 1 || v === "1" || v === "true") return true;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return def;
+}
 
 function Index() {
   const search = Route.useSearch();
@@ -217,16 +226,23 @@ function Index() {
 
 function VremePage({ city }: { city: string }) {
   const [now, setNow] = useState(new Date());
-  const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  // Refresh weather image every 15 minutes
-  useEffect(() => {
-    const t = window.setInterval(() => setTick((x) => x + 1), 15 * 60 * 1000);
-    return () => window.clearInterval(t);
-  }, []);
+
+  const weather = useQuery({
+    queryKey: ["weather", city],
+    queryFn: () => getWeather({ data: { city } }),
+    refetchInterval: 15 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
+  });
+  const calendar = useQuery({
+    queryKey: ["calendar-ortodox"],
+    queryFn: () => getCalendar(),
+    refetchInterval: 60 * 60 * 1000,
+    staleTime: 30 * 60 * 1000,
+  });
 
   const timeStr = now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
   const dateStr = now.toLocaleDateString("ro-RO", {
@@ -235,10 +251,6 @@ function VremePage({ city }: { city: string }) {
     month: "long",
     year: "numeric",
   });
-
-  // wttr.in: 0=current only, m=metric, lang=ro
-  const wttr = `https://wttr.in/${encodeURIComponent(city)}_0pq_lang=ro.png?m&_=${tick}`;
-  const doxoUrl = "https://doxologia.ro/voadox/calendar-ortodox";
 
   return (
     <div className="vreme-page">
@@ -254,17 +266,95 @@ function VremePage({ city }: { city: string }) {
       </header>
       <main className="vreme-main">
         <section className="vreme-weather">
-          <img src={wttr} alt={`Vremea în ${city}`} />
+          {weather.isLoading && <div className="vreme-loading">Se încarcă vremea…</div>}
+          {weather.error && <div className="vreme-error">Nu s-a putut încărca vremea.</div>}
+          {weather.data && <WeatherCard data={weather.data} />}
         </section>
         <section className="vreme-doxo">
-          <iframe
-            src={doxoUrl}
-            title="Calendar ortodox"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
+          {calendar.isLoading && <div className="vreme-loading">Se încarcă calendarul…</div>}
+          {calendar.error && <div className="vreme-error">Calendarul nu este disponibil.</div>}
+          {calendar.data && <CalendarCard data={calendar.data} />}
         </section>
       </main>
+    </div>
+  );
+}
+
+const WMO: Record<number, { label: string; icon: string }> = {
+  0: { label: "Senin", icon: "☀️" },
+  1: { label: "Predominant senin", icon: "🌤️" },
+  2: { label: "Parțial înnorat", icon: "⛅" },
+  3: { label: "Înnorat", icon: "☁️" },
+  45: { label: "Ceață", icon: "🌫️" },
+  48: { label: "Ceață cu chiciură", icon: "🌫️" },
+  51: { label: "Burniță slabă", icon: "🌦️" },
+  53: { label: "Burniță", icon: "🌦️" },
+  55: { label: "Burniță densă", icon: "🌧️" },
+  61: { label: "Ploaie slabă", icon: "🌦️" },
+  63: { label: "Ploaie", icon: "🌧️" },
+  65: { label: "Ploaie torențială", icon: "🌧️" },
+  71: { label: "Ninsoare slabă", icon: "🌨️" },
+  73: { label: "Ninsoare", icon: "🌨️" },
+  75: { label: "Ninsoare abundentă", icon: "❄️" },
+  80: { label: "Aversă", icon: "🌦️" },
+  81: { label: "Aversă puternică", icon: "🌧️" },
+  82: { label: "Aversă violentă", icon: "⛈️" },
+  95: { label: "Furtună", icon: "⛈️" },
+  96: { label: "Furtună cu grindină", icon: "⛈️" },
+  99: { label: "Furtună violentă", icon: "⛈️" },
+};
+
+function wmo(code: number) {
+  return WMO[code] ?? { label: "—", icon: "🌡️" };
+}
+
+function WeatherCard({ data }: { data: import("@/lib/vreme.functions").WeatherData }) {
+  const c = wmo(data.current.code);
+  return (
+    <div className="weather-card">
+      <div className="weather-city">{data.city}</div>
+      <div className="weather-now">
+        <span className="weather-icon">{c.icon}</span>
+        <span className="weather-temp">{Math.round(data.current.temp)}°</span>
+      </div>
+      <div className="weather-label">{c.label}</div>
+      <div className="weather-meta">
+        <span>Resimțit {Math.round(data.current.feels)}°</span>
+        <span>Umiditate {data.current.humidity}%</span>
+        <span>Vânt {Math.round(data.current.wind)} km/h</span>
+      </div>
+      <div className="weather-days">
+        {data.daily.slice(1).map((d) => {
+          const w = wmo(d.code);
+          const day = new Date(d.date).toLocaleDateString("ro-RO", { weekday: "short" });
+          return (
+            <div key={d.date} className="weather-day">
+              <div className="weather-day-name">{day}</div>
+              <div className="weather-day-icon">{w.icon}</div>
+              <div className="weather-day-temps">
+                <strong>{Math.round(d.tmax)}°</strong>
+                <span>{Math.round(d.tmin)}°</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CalendarCard({ data }: { data: import("@/lib/vreme.functions").CalendarData }) {
+  return (
+    <div className="calendar-card">
+      <div className="calendar-card-head">
+        <h2>Calendar Ortodox</h2>
+        <div className="calendar-card-date">{data.date}</div>
+        {data.info && <div className="calendar-card-info">{data.info}</div>}
+      </div>
+      <div
+        className="calendar-card-body"
+        dangerouslySetInnerHTML={{ __html: data.saintsHtml }}
+      />
     </div>
   );
 }

@@ -134,6 +134,9 @@ export const getCalendar = createServerFn({ method: "GET" }).handler(
       .replace(/<script[\s\S]*?<\/script>/gi, "")
       .replace(/<style[\s\S]*?<\/style>/gi, "")
       .replace(/<form[\s\S]*?<\/form>/gi, "")
+      .replace(/<img\b[^>]*>/gi, "")
+      .replace(/<picture[\s\S]*?<\/picture>/gi, "")
+      .replace(/<source\b[^>]*>/gi, "")
       .replace(/\son\w+="[^"]*"/gi, "");
 
     return {

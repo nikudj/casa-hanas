@@ -73,6 +73,7 @@ export type CalendarData = {
 
 const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;
 const CALENDAR_CACHE_KEY = "casa-hanas:calendar-cache:v1";
+const CALENDAR_URL = "/data/calendar.json";
 
 type CachedCalendar = { data: CalendarData; fetchedAt: number; dayKey: string };
 
@@ -102,33 +103,11 @@ function writeCache(entry: CachedCalendar) {
 }
 
 async function fetchCalendarFromSource(): Promise<CalendarData> {
-    // Use a CORS proxy since we're running fully in the browser (static SPA).
-    const target = "https://doxologia.ro/calendar-ortodox";
-    const res = await fetch(
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
-    );
-    const html = await res.text();
-
-    // Date (e.g. "21 Iunie")
-    const dateMatch = html.match(/Calendar ortodox<div>([^<]+)<\/div>/);
-    const date = dateMatch ? dateMatch[1].trim() : "";
-
-    const infoMatch = html.match(/<span class="ev-info">([^<]*)<\/span>/);
-    let info = infoMatch ? infoMatch[1].trim() : "";
-    if (/^\(?\s*h[aă]r[țt]i\s*\)?$/i.test(info)) info = "";
-
-    // Extract titles only: <h2 class="titlu"><a class="..."> TEXT </a></h2>
-    const titles: { text: string; highlight: boolean }[] = [];
-    const re = /<h2[^>]*class="[^"]*titlu[^"]*"[^>]*>\s*<a[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/gi;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(html))) {
-      const text = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-      if (!text) continue;
-      if (/^h[aă]r[țt]i$/i.test(text)) continue;
-      titles.push({ text, highlight: /rosu/i.test(m[1]) });
-    }
-
-    return { date, info, titles };
+    // The JSON is pre-built on the server once a day (cron + nginx).
+    const res = await fetch(`${CALENDAR_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`calendar.json HTTP ${res.status}`);
+    const data = (await res.json()) as CalendarData;
+    return { date: data.date ?? "", info: data.info ?? "", titles: data.titles ?? [] };
 }
 
 export async function getCalendar(): Promise<CalendarData> {

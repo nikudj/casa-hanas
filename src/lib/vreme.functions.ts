@@ -75,44 +75,8 @@ export const getWeather = createServerFn({ method: "GET" })
 export type CalendarData = {
   date: string;
   info: string;
-  saintsHtml: string;
+  titles: { text: string; highlight: boolean }[];
 };
-
-function absolutize(html: string): string {
-  // Make relative URLs absolute so images load
-  return html
-    .replace(/(src|href)="\/(?!\/)/g, '$1="https://doxologia.ro/')
-    .replace(/(srcset)="([^"]+)"/g, (_m, attr, val) => {
-      const fixed = val
-        .split(",")
-        .map((s: string) => s.trim().replace(/^\/(?!\/)/, "https://doxologia.ro/"))
-        .join(", ");
-      return `${attr}="${fixed}"`;
-    });
-}
-
-function extractBlock(html: string, marker: string): string | null {
-  const start = html.indexOf(marker);
-  if (start === -1) return null;
-  // Find the opening <div containing this marker
-  const divStart = html.lastIndexOf("<div", start);
-  if (divStart === -1) return null;
-  // Walk forward counting div nesting
-  let depth = 0;
-  let i = divStart;
-  const re = /<\/?div\b[^>]*>/gi;
-  re.lastIndex = i;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    if (m[0].startsWith("</")) {
-      depth--;
-      if (depth === 0) return html.slice(divStart, m.index + m[0].length);
-    } else {
-      depth++;
-    }
-  }
-  return null;
-}
 
 export const getCalendar = createServerFn({ method: "GET" }).handler(
   async (): Promise<CalendarData> => {
@@ -128,21 +92,16 @@ export const getCalendar = createServerFn({ method: "GET" }).handler(
     const infoMatch = html.match(/<span class="ev-info">([^<]*)<\/span>/);
     const info = infoMatch ? infoMatch[1].trim() : "";
 
-    const block = extractBlock(html, 'class="calendar-sfinti"') ?? "";
-    // Strip scripts/styles/forms for safety
-    const cleaned = block
-      .replace(/<script[\s\S]*?<\/script>/gi, "")
-      .replace(/<style[\s\S]*?<\/style>/gi, "")
-      .replace(/<form[\s\S]*?<\/form>/gi, "")
-      .replace(/<img\b[^>]*>/gi, "")
-      .replace(/<picture[\s\S]*?<\/picture>/gi, "")
-      .replace(/<source\b[^>]*>/gi, "")
-      .replace(/\son\w+="[^"]*"/gi, "");
+    // Extract titles only: <h2 class="titlu"><a class="..."> TEXT </a></h2>
+    const titles: { text: string; highlight: boolean }[] = [];
+    const re = /<h2[^>]*class="[^"]*titlu[^"]*"[^>]*>\s*<a[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html))) {
+      const text = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      titles.push({ text, highlight: /rosu/i.test(m[1]) });
+    }
 
-    return {
-      date,
-      info,
-      saintsHtml: absolutize(cleaned),
-    };
+    return { date, info, titles };
   },
 );

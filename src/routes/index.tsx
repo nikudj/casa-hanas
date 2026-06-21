@@ -361,10 +361,13 @@ function CalendarCard({ data }: { data: import("@/lib/vreme.functions").Calendar
         <div className="calendar-card-date">{data.date}</div>
         {data.info && <div className="calendar-card-info">{data.info}</div>}
       </div>
-      <div
-        className="calendar-card-body"
-        dangerouslySetInnerHTML={{ __html: data.saintsHtml }}
-      />
+      <ul className="calendar-card-list">
+        {data.titles.map((t, i) => (
+          <li key={i} className={t.highlight ? "calendar-title is-highlight" : "calendar-title"}>
+            {t.text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

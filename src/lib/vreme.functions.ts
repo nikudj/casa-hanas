@@ -71,8 +71,38 @@ export type CalendarData = {
   titles: { text: string; highlight: boolean }[];
 };
 
-export async function getCalendar(): Promise<CalendarData> {
-    // Use a CORS proxy since we're running fully in the browser.
+const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;
+const CALENDAR_CACHE_KEY = "casa-hanas:calendar-cache:v1";
+
+type CachedCalendar = { data: CalendarData; fetchedAt: number; dayKey: string };
+
+// Day key in Romania's timezone so we naturally refresh once per calendar day.
+function todayKey(): string {
+  return new Date().toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
+}
+
+function readCache(): CachedCalendar | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CALENDAR_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as CachedCalendar;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(entry: CachedCalendar) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // storage full / disabled — ignore, we'll just refetch next time
+  }
+}
+
+async function fetchCalendarFromSource(): Promise<CalendarData> {
+    // Use a CORS proxy since we're running fully in the browser (static SPA).
     const target = "https://doxologia.ro/calendar-ortodox";
     const res = await fetch(
       `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
@@ -99,4 +129,26 @@ export async function getCalendar(): Promise<CalendarData> {
     }
 
     return { date, info, titles };
+}
+
+export async function getCalendar(): Promise<CalendarData> {
+  const cached = readCache();
+  const now = Date.now();
+  const today = todayKey();
+  if (
+    cached &&
+    cached.dayKey === today &&
+    now - cached.fetchedAt < CALENDAR_TTL_MS
+  ) {
+    return cached.data;
+  }
+  try {
+    const data = await fetchCalendarFromSource();
+    writeCache({ data, fetchedAt: now, dayKey: today });
+    return data;
+  } catch (err) {
+    // Network failed — serve stale cache rather than break the UI.
+    if (cached) return cached.data;
+    throw err;
+  }
 }

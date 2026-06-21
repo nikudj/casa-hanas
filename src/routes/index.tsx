@@ -238,7 +238,7 @@ function VremePage({ city }: { city: string }) {
 
   const weather = useQuery({
     queryKey: ["weather", city],
-    queryFn: () => getWeather({ data: { city } }),
+    queryFn: () => getWeather(city),
     refetchInterval: 15 * 60 * 1000,
     staleTime: 10 * 60 * 1000,
   });

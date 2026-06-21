@@ -362,7 +362,7 @@ function CalendarCard({ data }: { data: import("@/lib/vreme.functions").Calendar
         {data.info && <div className="calendar-card-info">{data.info}</div>}
       </div>
       <ul className="calendar-card-list">
-        {data.titles.map((t, i) => (
+        {[...data.titles].sort((a, b) => Number(b.highlight) - Number(a.highlight)).map((t, i) => (
           <li key={i} className={t.highlight ? "calendar-title is-highlight" : "calendar-title"}>
             {t.text}
           </li>

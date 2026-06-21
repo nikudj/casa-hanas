@@ -99,6 +99,7 @@ export const getCalendar = createServerFn({ method: "GET" }).handler(
     while ((m = re.exec(html))) {
       const text = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
       if (!text) continue;
+      if (/^har[țt]i$/i.test(text)) continue;
       titles.push({ text, highlight: /rosu/i.test(m[1]) });
     }
 

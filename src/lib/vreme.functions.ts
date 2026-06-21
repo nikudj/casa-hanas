@@ -86,6 +86,8 @@ export async function getCalendar(): Promise<CalendarData> {
     const infoMatch = html.match(/<span class="ev-info">([^<]*)<\/span>/);
     let info = infoMatch ? infoMatch[1].trim() : "";
     info = info.replace(/\(?\s*h[aă]r[țt]i\s*\)?/gi, "").trim();
+    // Strip leftover empty parentheses or lone cross symbols like "(✝)" or "()"
+    info = info.replace(/\([\s✝†\+]*\)/g, "").replace(/^[\s✝†\+]+$/, "").trim();
 
     // Extract titles only: <h2 class="titlu"><a class="..."> TEXT </a></h2>
     const titles: { text: string; highlight: boolean }[] = [];

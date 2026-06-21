@@ -34,6 +34,10 @@ function Index() {
   if (search.vreme) {
     return <VremePage city={search.city ?? "Oradea"} />;
   }
+  return <ScreensaverPage search={search} />;
+}
+
+function ScreensaverPage({ search }: { search: ReturnType<typeof Route.useSearch> }) {
   const folder = search.folder ?? "/images";
   const interval = Math.max(2, search.interval ?? 8) * 1000;
   const fit = search.fit ?? "contain";
@@ -210,7 +214,7 @@ function Index() {
         </div>
       )}
 
-      {active && error && (
+      {error && (
         <div className="empty">
           <h1>Photo Screensaver</h1>
           <p>{error}</p>

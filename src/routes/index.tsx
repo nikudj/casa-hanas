@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import logoUrl from "@/assets/casa-hanas-logo-v3.png";
+import { getWeather, getCalendar } from "@/lib/vreme.functions";
 
 export const Route = createFileRoute("/")({
   component: Index,

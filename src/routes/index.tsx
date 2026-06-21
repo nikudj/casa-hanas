@@ -11,16 +11,23 @@ export const Route = createFileRoute("/")({
     folder: typeof s.folder === "string" ? s.folder : undefined,
     interval: typeof s.interval === "string" ? Number(s.interval) : typeof s.interval === "number" ? s.interval : undefined,
     fit: (s.fit === "contain" || s.fit === "cover") ? s.fit : undefined,
-    shuffle: s.shuffle === "1" || s.shuffle === "true" || s.shuffle === true ? true : false,
-    clock: s.clock === "1" || s.clock === "true" || s.clock === true ? true : false,
-    kenburns: s.kenburns === "0" || s.kenburns === "false" || s.kenburns === false ? false : true,
+    shuffle: toBool(s.shuffle, false),
+    clock: toBool(s.clock, false),
+    kenburns: toBool(s.kenburns, true),
     refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
     start: typeof s.start === "string" ? Number(s.start) : typeof s.start === "number" ? s.start : undefined,
     end: typeof s.end === "string" ? Number(s.end) : typeof s.end === "number" ? s.end : undefined,
-    vreme: s.vreme === "" || s.vreme === "1" || s.vreme === "true" || s.vreme === true ? true : false,
+    vreme: toBool(s.vreme, false),
     city: typeof s.city === "string" ? s.city : undefined,
   }),
 });
+
+function toBool(v: unknown, def: boolean): boolean {
+  if (v === undefined || v === null || v === "") return def;
+  if (v === true || v === 1 || v === "1" || v === "true") return true;
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return def;
+}
 
 function Index() {
   const search = Route.useSearch();

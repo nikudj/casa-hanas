@@ -1,5 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
-
 export type WeatherDay = {
   date: string;
   tmax: number;
@@ -19,20 +17,15 @@ export type WeatherData = {
   daily: WeatherDay[];
 };
 
-export const getWeather = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) => {
-    const d = (data ?? {}) as { city?: unknown };
-    return { city: typeof d.city === "string" && d.city ? d.city : "Oradea" };
-  })
-  .handler(async ({ data }): Promise<WeatherData> => {
+export async function getWeather(city: string = "Oradea"): Promise<WeatherData> {
     const geoRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(data.city)}&count=1&language=ro`,
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ro`,
     );
     const geo = (await geoRes.json()) as {
       results?: Array<{ latitude: number; longitude: number; name: string }>;
     };
     const place = geo.results?.[0];
-    if (!place) throw new Error(`City not found: ${data.city}`);
+    if (!place) throw new Error(`City not found: ${city}`);
 
     const wRes = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
@@ -70,7 +63,7 @@ export const getWeather = createServerFn({ method: "GET" })
         code: w.daily.weather_code[i],
       })),
     };
-  });
+}
 
 export type CalendarData = {
   date: string;
@@ -78,11 +71,12 @@ export type CalendarData = {
   titles: { text: string; highlight: boolean }[];
 };
 
-export const getCalendar = createServerFn({ method: "GET" }).handler(
-  async (): Promise<CalendarData> => {
-    const res = await fetch("https://doxologia.ro/calendar-ortodox", {
-      headers: { "user-agent": "Mozilla/5.0 CasaHanas/1.0" },
-    });
+export async function getCalendar(): Promise<CalendarData> {
+    // Use a CORS proxy since we're running fully in the browser.
+    const target = "https://doxologia.ro/calendar-ortodox";
+    const res = await fetch(
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+    );
     const html = await res.text();
 
     // Date (e.g. "21 Iunie")
@@ -104,5 +98,4 @@ export const getCalendar = createServerFn({ method: "GET" }).handler(
     }
 
     return { date, info, titles };
-  },
-);
+}

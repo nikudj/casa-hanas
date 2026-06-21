@@ -16,5 +16,10 @@ const isSandbox =
 export default defineConfig({
   tanstackStart: isSandbox
     ? { server: { entry: "server" } }
-    : { spa: { enabled: true } },
+    : {
+        spa: {
+          enabled: true,
+          prerender: { outputPath: "/index" },
+        },
+      },
 });

@@ -403,10 +403,8 @@ html, body, #root { height: 100%; margin: 0; }
 .calendar-title {
   font-size: 3.4vmin;
   line-height: 1.35;
-  color: #b91c1c;
   font-weight: 600;
 }
-.calendar-title.is-highlight {
-  color: #7f1d1d;
-  font-weight: 800;
-}
+.calendar-title.tone-red { color: #b91c1c; font-weight: 700; }
+.calendar-title.tone-blue { color: #38bdf8; }
+.calendar-title.tone-black { color: #1c1917; }

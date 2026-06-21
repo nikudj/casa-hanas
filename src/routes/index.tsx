@@ -236,9 +236,8 @@ function VremePage({ city }: { city: string }) {
     year: "numeric",
   });
 
-  const weatherUrl = `https://wttr.in/${encodeURIComponent(city)}_2pq_lang=ro.png?t=${tick}`;
-  // wttr.in expects options separated by underscores; build cleanly:
-  const wttr = `https://wttr.in/${encodeURIComponent(city)}_2pq_lang=ro.png?_=${tick}`;
+  // wttr.in: 0=current only, m=metric, lang=ro
+  const wttr = `https://wttr.in/${encodeURIComponent(city)}_0pq_lang=ro.png?m&_=${tick}`;
   const doxoUrl = "https://doxologia.ro/voadox/calendar-ortodox";
 
   return (

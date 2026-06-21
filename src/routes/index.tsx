@@ -15,11 +15,16 @@ export const Route = createFileRoute("/")({
     refresh: typeof s.refresh === "string" ? Number(s.refresh) : typeof s.refresh === "number" ? s.refresh : undefined,
     start: typeof s.start === "string" ? Number(s.start) : typeof s.start === "number" ? s.start : undefined,
     end: typeof s.end === "string" ? Number(s.end) : typeof s.end === "number" ? s.end : undefined,
+    vreme: s.vreme === "" || s.vreme === "1" || s.vreme === "true" || s.vreme === true ? true : false,
+    city: typeof s.city === "string" ? s.city : undefined,
   }),
 });
 
 function Index() {
   const search = Route.useSearch();
+  if (search.vreme) {
+    return <VremePage city={search.city ?? "Oradea"} />;
+  }
   const folder = search.folder ?? "/images";
   const interval = Math.max(2, search.interval ?? 8) * 1000;
   const fit = search.fit ?? "contain";
@@ -206,6 +211,60 @@ function Index() {
 }`}</pre>
         </div>
       )}
+    </div>
+  );
+}
+
+function VremePage({ city }: { city: string }) {
+  const [now, setNow] = useState(new Date());
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  // Refresh weather image every 15 minutes
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((x) => x + 1), 15 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const timeStr = now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
+  const dateStr = now.toLocaleDateString("ro-RO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  // wttr.in: 0=current only, m=metric, lang=ro
+  const wttr = `https://wttr.in/${encodeURIComponent(city)}_0pq_lang=ro.png?m&_=${tick}`;
+  const doxoUrl = "https://doxologia.ro/voadox/calendar-ortodox";
+
+  return (
+    <div className="vreme-page">
+      <header className="vreme-header">
+        <div className="vreme-brand">
+          <img src={logoUrl} alt="Casa HANAS" width={56} height={56} />
+          <span>CASA HANAS</span>
+        </div>
+        <div className="vreme-clock">
+          <div className="vreme-time">{timeStr}</div>
+          <div className="vreme-date">{dateStr}</div>
+        </div>
+      </header>
+      <main className="vreme-main">
+        <section className="vreme-weather">
+          <img src={wttr} alt={`Vremea în ${city}`} />
+        </section>
+        <section className="vreme-doxo">
+          <iframe
+            src={doxoUrl}
+            title="Calendar ortodox"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        </section>
+      </main>
     </div>
   );
 }

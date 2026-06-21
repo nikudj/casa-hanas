@@ -71,12 +71,17 @@ export type CalendarData = {
   titles: { text: string; highlight: boolean }[];
 };
 
-export async function getCalendar(): Promise<CalendarData> {
-    // Use a CORS proxy since we're running fully in the browser.
-    const target = "https://doxologia.ro/calendar-ortodox";
-    const res = await fetch(
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
-    );
+import { createServerFn } from "@tanstack/react-start";
+
+// In-memory cache that survives between requests on the same Worker instance.
+// Refreshed at most once every 24h so low-spec tablets only hit our server.
+let calendarCache: { data: CalendarData; fetchedAt: number } | null = null;
+const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function fetchCalendarFromSource(): Promise<CalendarData> {
+    const res = await fetch("https://doxologia.ro/calendar-ortodox", {
+      headers: { "user-agent": "Mozilla/5.0 (CasaHanas calendar cache)" },
+    });
     const html = await res.text();
 
     // Date (e.g. "21 Iunie")
@@ -100,3 +105,21 @@ export async function getCalendar(): Promise<CalendarData> {
 
     return { date, info, titles };
 }
+
+export const getCalendar = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CalendarData> => {
+    const now = Date.now();
+    if (calendarCache && now - calendarCache.fetchedAt < CALENDAR_TTL_MS) {
+      return calendarCache.data;
+    }
+    try {
+      const data = await fetchCalendarFromSource();
+      calendarCache = { data, fetchedAt: now };
+      return data;
+    } catch (err) {
+      // If refresh fails but we have stale data, serve it rather than break the UI.
+      if (calendarCache) return calendarCache.data;
+      throw err;
+    }
+  },
+);

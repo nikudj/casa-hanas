@@ -84,7 +84,8 @@ export async function getCalendar(): Promise<CalendarData> {
     const date = dateMatch ? dateMatch[1].trim() : "";
 
     const infoMatch = html.match(/<span class="ev-info">([^<]*)<\/span>/);
-    const info = infoMatch ? infoMatch[1].trim() : "";
+    let info = infoMatch ? infoMatch[1].trim() : "";
+    if (/^\(?\s*h[aă]r[țt]i\s*\)?$/i.test(info)) info = "";
 
     // Extract titles only: <h2 class="titlu"><a class="..."> TEXT </a></h2>
     const titles: { text: string; highlight: boolean }[] = [];

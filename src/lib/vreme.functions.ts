@@ -2,7 +2,7 @@ export type WeatherDay = {
   date: string;
   tmax: number;
   tmin: number;
-  code: number;
+  code: number; // Wunderground/TWC iconCode
 };
 
 export type WeatherData = {
@@ -12,57 +12,88 @@ export type WeatherData = {
     feels: number;
     humidity: number;
     wind: number;
-    code: number;
+    code: number; // iconCode for current conditions (derived)
   };
   daily: WeatherDay[];
 };
 
-export async function getWeather(city: string = "Oradea"): Promise<WeatherData> {
-    const geoRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ro`,
-    );
-    const geo = (await geoRes.json()) as {
-      results?: Array<{ latitude: number; longitude: number; name: string }>;
-    };
-    const place = geo.results?.[0];
-    if (!place) throw new Error(`City not found: ${city}`);
+// Public Wunderground web key (same one their dashboard uses in-browser).
+const WU_KEY = "e1f10a1e78da46f5b10a1e78da96f525";
+const WU_STATION = "IORADE18"; // Oradea PWS requested by the user
 
-    const wRes = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
-        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m` +
-        `&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4`,
-    );
-    const w = (await wRes.json()) as {
-      current: {
-        temperature_2m: number;
-        apparent_temperature: number;
-        relative_humidity_2m: number;
-        wind_speed_10m: number;
-        weather_code: number;
+export async function getWeather(city: string = "Oradea"): Promise<WeatherData> {
+  // 1) Current conditions from the personal weather station.
+  const obsRes = await fetch(
+    `https://api.weather.com/v2/pws/observations/current?stationId=${WU_STATION}&format=json&units=m&apiKey=${WU_KEY}`,
+    { cache: "no-store" },
+  );
+  if (!obsRes.ok) throw new Error(`PWS HTTP ${obsRes.status}`);
+  const obsJson = (await obsRes.json()) as {
+    observations: Array<{
+      neighborhood?: string;
+      lat: number;
+      lon: number;
+      humidity: number;
+      winddir: number;
+      metric: {
+        temp: number;
+        heatIndex: number;
+        windChill: number;
+        windSpeed: number;
+        pressure: number;
       };
-      daily: {
-        time: string[];
-        temperature_2m_max: number[];
-        temperature_2m_min: number[];
-        weather_code: number[];
-      };
-    };
-    return {
-      city: place.name,
-      current: {
-        temp: w.current.temperature_2m,
-        feels: w.current.apparent_temperature,
-        humidity: w.current.relative_humidity_2m,
-        wind: w.current.wind_speed_10m,
-        code: w.current.weather_code,
-      },
-      daily: w.daily.time.map((t, i) => ({
-        date: t,
-        tmax: w.daily.temperature_2m_max[i],
-        tmin: w.daily.temperature_2m_min[i],
-        code: w.daily.weather_code[i],
-      })),
-    };
+    }>;
+  };
+  const obs = obsJson.observations?.[0];
+  if (!obs) throw new Error("PWS: no observations");
+
+  // 2) 5-day forecast (with day/night dayparts) from Wunderground using the station's coords.
+  const fcRes = await fetch(
+    `https://api.weather.com/v3/wx/forecast/daily/5day?geocode=${obs.lat.toFixed(3)},${obs.lon.toFixed(3)}` +
+      `&format=json&units=m&language=ro-RO&apiKey=${WU_KEY}`,
+    { cache: "no-store" },
+  );
+  if (!fcRes.ok) throw new Error(`Forecast HTTP ${fcRes.status}`);
+  const fc = (await fcRes.json()) as {
+    validTimeLocal: string[];
+    temperatureMax: (number | null)[];
+    temperatureMin: (number | null)[];
+    daypart: Array<{
+      iconCode: (number | null)[];
+    }>;
+  };
+
+  // dayparts are interleaved [day0, night0, day1, night1, ...]; pick the daytime icon.
+  const dayIcons = fc.daypart?.[0]?.iconCode ?? [];
+  const dailyIcon = (i: number) => {
+    const day = dayIcons[i * 2];
+    const night = dayIcons[i * 2 + 1];
+    return (day ?? night ?? 44) as number;
+  };
+
+  // Derive a "current" icon from today's day (or night if it's already evening).
+  const hour = new Date().getHours();
+  const currentIcon =
+    (hour >= 6 && hour < 20 ? dayIcons[0] ?? dayIcons[1] : dayIcons[1] ?? dayIcons[0]) ?? 44;
+
+  const daily: WeatherDay[] = (fc.validTimeLocal ?? []).slice(0, 4).map((t, i) => ({
+    date: t,
+    tmax: fc.temperatureMax[i] ?? obs.metric.temp,
+    tmin: fc.temperatureMin[i] ?? obs.metric.temp,
+    code: dailyIcon(i),
+  }));
+
+  return {
+    city: obs.neighborhood || city,
+    current: {
+      temp: obs.metric.temp,
+      feels: obs.metric.heatIndex ?? obs.metric.windChill ?? obs.metric.temp,
+      humidity: obs.humidity,
+      wind: obs.metric.windSpeed,
+      code: currentIcon,
+    },
+    daily,
+  };
 }
 
 export type CalendarData = {

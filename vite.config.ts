@@ -43,7 +43,11 @@ function renameSpaShellPlugin() {
 export default defineConfig({
   tanstackStart: isSandbox
     ? { server: { entry: "server" } }
-    : { spa: { enabled: true, prerender: { enabled: false } } },
+    : {
+        spa: { enabled: true, prerender: { enabled: false } },
+        prerender: { enabled: false, crawlLinks: false, pages: [] },
+        pages: [],
+      },
   vite: {
     plugins: [renameSpaShellPlugin()],
   },

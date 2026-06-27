@@ -80,7 +80,7 @@
     "type": "file",
     "z": "tab-calendar",
     "name": "Write calendar.json",
-    "filename": "/screensaver/calendar.json",
+    "filename": "",
     "appendNewline": false,
     "createDir": true,
     "overwriteFile": "true",

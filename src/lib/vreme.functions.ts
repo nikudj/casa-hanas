@@ -21,7 +21,36 @@ export type WeatherData = {
 const WU_KEY = "e1f10a1e78da46f5b10a1e78da96f525";
 const WU_STATION = "IORADE18"; // Oradea PWS requested by the user
 
-export async function getWeather(city: string = "Oradea"): Promise<WeatherData> {
+const WEATHER_URL = "/weather.json";
+const WEATHER_TTL_MS = 60 * 60 * 1000; // 1 hour
+const WEATHER_CACHE_KEY = "casa-hanas:weather-cache:v1";
+
+type CachedWeather = { data: WeatherData; fetchedAt: number };
+
+function readWeatherCache(): CachedWeather | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(WEATHER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CachedWeather) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeWeatherCache(entry: CachedWeather) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(entry));
+  } catch {}
+}
+
+async function fetchWeatherFromServer(): Promise<WeatherData> {
+  const res = await fetch(`${WEATHER_URL}?t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`weather.json HTTP ${res.status}`);
+  return (await res.json()) as WeatherData;
+}
+
+async function fetchWeatherLive(city: string): Promise<WeatherData> {
   // 1) Current conditions from the personal weather station.
   const obsRes = await fetch(
     `https://api.weather.com/v2/pws/observations/current?stationId=${WU_STATION}&format=json&units=m&apiKey=${WU_KEY}`,
@@ -94,6 +123,31 @@ export async function getWeather(city: string = "Oradea"): Promise<WeatherData> 
     },
     daily,
   };
+}
+
+export async function getWeather(city: string = "Oradea"): Promise<WeatherData> {
+  const cached = readWeatherCache();
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < WEATHER_TTL_MS) {
+    return cached.data;
+  }
+  // Prefer the server-built JSON (Node-RED writes it hourly). Fall back to
+  // calling Wunderground directly so the tablets still work if the file is
+  // missing during initial setup.
+  try {
+    const data = await fetchWeatherFromServer();
+    writeWeatherCache({ data, fetchedAt: now });
+    return data;
+  } catch {
+    try {
+      const data = await fetchWeatherLive(city);
+      writeWeatherCache({ data, fetchedAt: now });
+      return data;
+    } catch (err) {
+      if (cached) return cached.data; // serve stale rather than break the UI
+      throw err;
+    }
+  }
 }
 
 export type CalendarData = {

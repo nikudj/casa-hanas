@@ -73,7 +73,7 @@ export type CalendarData = {
 
 const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;
 const CALENDAR_CACHE_KEY = "casa-hanas:calendar-cache:v1";
-const CALENDAR_URL = "/data/calendar.json";
+const CALENDAR_URL = "/calendar.json";
 
 type CachedCalendar = { data: CalendarData; fetchedAt: number; dayKey: string };
 

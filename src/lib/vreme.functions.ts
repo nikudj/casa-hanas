@@ -72,7 +72,7 @@ export type CalendarData = {
 };
 
 const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;
-const CALENDAR_CACHE_KEY = "casa-hanas:calendar-cache:v1";
+const CALENDAR_CACHE_KEY = "casa-hanas:calendar-cache:v2";
 const CALENDAR_URL = "/calendar.json";
 
 type CachedCalendar = { data: CalendarData; fetchedAt: number; dayKey: string };
@@ -107,7 +107,10 @@ async function fetchCalendarFromSource(): Promise<CalendarData> {
     const res = await fetch(`${CALENDAR_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`calendar.json HTTP ${res.status}`);
     const data = (await res.json()) as CalendarData;
-    return { date: data.date ?? "", info: data.info ?? "", titles: data.titles ?? [] };
+    const titles = (data.titles ?? []).slice().sort(
+      (a, b) => (b.highlight ? 1 : 0) - (a.highlight ? 1 : 0),
+    );
+    return { date: data.date ?? "", info: data.info ?? "", titles };
 }
 
 export async function getCalendar(): Promise<CalendarData> {
@@ -119,7 +122,10 @@ export async function getCalendar(): Promise<CalendarData> {
     cached.dayKey === today &&
     now - cached.fetchedAt < CALENDAR_TTL_MS
   ) {
-    return cached.data;
+    const titles = cached.data.titles.slice().sort(
+      (a, b) => (b.highlight ? 1 : 0) - (a.highlight ? 1 : 0),
+    );
+    return { ...cached.data, titles };
   }
   try {
     const data = await fetchCalendarFromSource();

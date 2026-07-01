@@ -202,23 +202,21 @@ export async function getCalendar(): Promise<CalendarData> {
   const cached = readCache();
   const now = Date.now();
   const today = todayKey();
-  if (
-    cached &&
-    cached.dayKey === today &&
-    now - cached.fetchedAt < CALENDAR_TTL_MS
-  ) {
-    const titles = cached.data.titles.slice().sort(
-      (a, b) => (b.highlight ? 1 : 0) - (a.highlight ? 1 : 0),
-    );
-    return { ...cached.data, titles };
-  }
+  // Network-first: the server rebuilds calendar.json daily, so we always
+  // try to grab the freshest copy and only fall back to the cache when the
+  // fetch actually fails. Otherwise a tablet can get "stuck" on yesterday's
+  // JSON for up to 24h even though the server already has today's data.
   try {
     const data = await fetchCalendarFromSource();
     writeCache({ data, fetchedAt: now, dayKey: today });
     return data;
   } catch (err) {
-    // Network failed — serve stale cache rather than break the UI.
-    if (cached) return cached.data;
+    if (cached) {
+      const titles = cached.data.titles.slice().sort(
+        (a, b) => (b.highlight ? 1 : 0) - (a.highlight ? 1 : 0),
+      );
+      return { ...cached.data, titles };
+    }
     throw err;
   }
 }

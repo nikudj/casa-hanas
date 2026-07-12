@@ -50,6 +50,7 @@ function ScreensaverPage({ search }: { search: ReturnType<typeof Route.useSearch
 
   const [images, setImages] = useState<string[]>([]);
   const [idx, setIdx] = useState(0);
+  const [nextIdx, setNextIdx] = useState<number | null>(null);
   const [now, setNow] = useState(new Date());
   const [error, setError] = useState<string | null>(null);
 
@@ -145,17 +146,29 @@ function ScreensaverPage({ search }: { search: ReturnType<typeof Route.useSearch
     };
   }, [folder, search.images, search.shuffle, refreshMs]);
 
-  // Advance slides; clamp idx if list shrinks
+  // Advance slides; clamp idx if list shrinks. Wait until the next image is
+  // fully decoded before swapping — prevents half-drawn frames on tablets
+  // that would otherwise render a partially-downloaded background-image.
   useEffect(() => {
-    if (idx >= images.length && images.length > 0) {
+    if (images.length === 0) return;
+    if (idx >= images.length) {
       setIdx(0);
       return;
     }
     if (images.length < 2) return;
-    const t = window.setInterval(() => {
-      setIdx((i) => (i + 1) % images.length);
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      const nI = (idx + 1) % images.length;
+      const img = new Image();
+      img.src = images[nI];
+      try {
+        if (img.decode) await img.decode();
+        else await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+      } catch {}
+      if (cancelled) return;
+      setIdx(nI);
     }, interval);
-    return () => window.clearInterval(t);
+    return () => { cancelled = true; window.clearTimeout(t); };
   }, [images, interval, idx]);
 
   // Clock tick (always running so active-hours toggle works even with clock hidden)
@@ -164,11 +177,11 @@ function ScreensaverPage({ search }: { search: ReturnType<typeof Route.useSearch
     return () => window.clearInterval(t);
   }, []);
 
-  // Preload next image
+  // Track which neighbour to keep mounted so React unmounts the rest and
+  // the browser can free decoded bitmaps between slides.
   useEffect(() => {
-    if (images.length < 2) return;
-    const next = new Image();
-    next.src = images[(idx + 1) % images.length];
+    if (images.length < 2) { setNextIdx(null); return; }
+    setNextIdx((idx + 1) % images.length);
   }, [idx, images]);
 
   const timeStr = useMemo(
@@ -188,16 +201,19 @@ function ScreensaverPage({ search }: { search: ReturnType<typeof Route.useSearch
 
   return (
     <div className="screensaver">
-      {active && images.map((src, i) => (
-        <div
-          key={src + i}
-          className={`slide ${i === idx ? "slide-active" : ""} ${kenburns ? "slide-kenburns" : ""}`}
-          style={{
-            backgroundImage: `url("${src}")`,
-            backgroundSize: fit,
-          }}
-        />
-      ))}
+      {active && images.length > 0 && (() => {
+        const visible = nextIdx !== null && nextIdx !== idx ? [idx, nextIdx] : [idx];
+        return visible.map((i) => (
+          <div
+            key={images[i] + i}
+            className={`slide ${i === idx ? "slide-active" : ""} ${kenburns ? "slide-kenburns" : ""}`}
+            style={{
+              backgroundImage: `url("${images[i]}")`,
+              backgroundSize: fit,
+            }}
+          />
+        ));
+      })()}
 
       {<div className="brand">
         <img src={logoUrl} alt="Casa HANAS" className="brand-mark" width={80} height={80} />

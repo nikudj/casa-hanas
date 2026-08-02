@@ -1,0 +1,75 @@
+[
+  {
+    "id": "warn_tab",
+    "type": "tab",
+    "label": "Avertizari meteo Bihor",
+    "disabled": false,
+    "info": "Descarca feed-ul Meteoalarm pentru Romania la fiecare 15 minute,\npastreaza doar avertizarile pentru judetul Bihor si scrie /data/warnings.json.\nMonteaza fisierul in containerul nginx ca /usr/share/nginx/html/warnings.json (read-only)."
+  },
+  {
+    "id": "warn_cron",
+    "type": "inject",
+    "z": "warn_tab",
+    "name": "la fiecare 15 min + la pornire",
+    "props": [{ "p": "payload" }],
+    "repeat": "900",
+    "once": true,
+    "onceDelay": "10",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 200,
+    "y": 100,
+    "wires": [["warn_url"]]
+  },
+  {
+    "id": "warn_url",
+    "type": "function",
+    "z": "warn_tab",
+    "name": "url",
+    "func": "msg.url = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-romania?t=' + Date.now();\nreturn msg;",
+    "outputs": 1,
+    "x": 400,
+    "y": 100,
+    "wires": [["warn_http"]]
+  },
+  {
+    "id": "warn_http",
+    "type": "http request",
+    "z": "warn_tab",
+    "name": "Meteoalarm RO",
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "persist": false,
+    "x": 580,
+    "y": 100,
+    "wires": [["warn_parse"]]
+  },
+  {
+    "id": "warn_parse",
+    "type": "function",
+    "z": "warn_tab",
+    "name": "extrage Bihor",
+    "func": "const xml = String(msg.payload || '');\nconst entries = xml.split('<entry').slice(1);\nconst levelMap = { '2': 'yellow', '3': 'orange', '4': 'red', 'yellow': 'yellow', 'orange': 'orange', 'red': 'red' };\nconst typeMap = {\n  '1': 'Vânt puternic', '2': 'Ninsoare/Viscol', '3': 'Furtuni', '4': 'Ceață',\n  '5': 'Temperaturi ridicate', '6': 'Temperaturi scăzute', '7': 'Vijelie',\n  '8': 'Ploi torențiale/Inundații', '9': 'Incendiu de vegetație', '10': 'Avalanșă',\n  '11': 'Ploaie', '12': 'Inundații', '13': 'Ploaie înghețată'\n};\nconst warnings = [];\nfor (const e of entries) {\n  if (!/bihor/i.test(e)) continue;\n  const grab = (re) => { const m = e.match(re); return m ? m[1].trim() : ''; };\n  const lvl = levelMap[(grab(/awareness_level\\s*:?\\s*([^;<\"]+)/i) || '').split(/\\s|;/)[0].toLowerCase()];\n  if (!lvl) continue;\n  const typ = (grab(/awareness_type\\s*:?\\s*([^;<\"]+)/i) || '').split(/\\s|;/)[0];\n  const from = grab(/<cap:effective>([^<]+)</i) || grab(/<cap:onset>([^<]+)</i);\n  const until = grab(/<cap:expires>([^<]+)</i);\n  const fmt = (s) => { if (!s) return undefined; const d = new Date(s); return isNaN(d) ? undefined : d.toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };\n  warnings.push({ level: lvl, event: typeMap[typ] || 'Avertizare meteo', from: fmt(from), until: fmt(until) });\n}\nconst rank = { red: 0, orange: 1, yellow: 2 };\nwarnings.sort((a, b) => rank[a.level] - rank[b.level]);\nmsg.payload = JSON.stringify({ area: 'Bihor', warnings, updatedAt: new Date().toISOString() });\nreturn msg;",
+    "outputs": 1,
+    "x": 780,
+    "y": 100,
+    "wires": [["warn_file"]]
+  },
+  {
+    "id": "warn_file",
+    "type": "file",
+    "z": "warn_tab",
+    "name": "/data/warnings.json",
+    "filename": "/data/warnings.json",
+    "appendNewline": false,
+    "createDir": true,
+    "overwriteFile": "true",
+    "encoding": "utf8",
+    "x": 1000,
+    "y": 100,
+    "wires": [[]]
+  }
+]

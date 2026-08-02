@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import logoUrl from "@/assets/casa-hanas-logo-v3.png";
-import { getWeather, getCalendar } from "@/lib/vreme.functions";
+import { getWeather, getCalendar, getWarnings } from "@/lib/vreme.functions";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -264,6 +264,12 @@ function VremePage({ city }: { city: string }) {
     refetchInterval: 60 * 60 * 1000,
     staleTime: 30 * 60 * 1000,
   });
+  const warnings = useQuery({
+    queryKey: ["weather-warnings"],
+    queryFn: () => getWarnings(),
+    refetchInterval: 15 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
+  });
 
   const timeStr = now
     ? now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })
@@ -292,6 +298,9 @@ function VremePage({ city }: { city: string }) {
           {weather.isLoading && <div className="vreme-loading">Se încarcă vremea…</div>}
           {weather.error && <div className="vreme-error">Nu s-a putut încărca vremea.</div>}
           {weather.data && <WeatherCard data={weather.data} />}
+          {warnings.data && warnings.data.warnings.length > 0 && (
+            <WarningsList data={warnings.data} />
+          )}
         </section>
         <section className="vreme-doxo">
           {calendar.isLoading && <div className="vreme-loading">Se încarcă calendarul…</div>}

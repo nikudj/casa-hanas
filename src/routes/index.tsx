@@ -411,6 +411,33 @@ function WeatherCard({ data }: { data: import("@/lib/vreme.functions").WeatherDa
 }
 
 function CalendarCard({ data }: { data: import("@/lib/vreme.functions").CalendarData }) {
+  return CalendarCardInner(data);
+}
+
+function WarningsList({ data }: { data: import("@/lib/vreme.functions").WarningsData }) {
+  const ICON = { yellow: "⚠️", orange: "⚠️", red: "🚨" } as const;
+  return (
+    <div className="weather-warnings">
+      {data.warnings.map((w, i) => (
+        <div key={i} className={`weather-warning level-${w.level}`}>
+          <span>{ICON[w.level]}</span>
+          <span>
+            <span className="ww-event">{w.event}</span>
+            {(w.from || w.until) && (
+              <span className="ww-when">
+                {" "}
+                ({[w.from, w.until].filter(Boolean).join(" – ")})
+              </span>
+            )}
+            {w.text && <span className="ww-text"> — {w.text}</span>}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CalendarCardInner(data: import("@/lib/vreme.functions").CalendarData) {
   return (
     <div className="calendar-card">
       <div className="calendar-card-head">

@@ -220,3 +220,91 @@ export async function getCalendar(): Promise<CalendarData> {
     throw err;
   }
 }
+/* ------------------------------------------------------------------ */
+/* Avertizări meteo (ANM / Meteoalarm) pentru Bihor–Oradea             */
+/* ------------------------------------------------------------------ */
+
+export type WeatherWarningLevel = "yellow" | "orange" | "red";
+
+export type WeatherWarning = {
+  level: WeatherWarningLevel;
+  event: string;   // ex: "Vânt puternic"
+  from?: string;   // interval, text liber
+  until?: string;
+  text?: string;   // descriere scurtă
+};
+
+export type WarningsData = {
+  area: string;
+  warnings: WeatherWarning[];
+};
+
+const WARNINGS_URL = "/warnings.json";
+const WARNINGS_TTL_MS = 30 * 60 * 1000; // 30 min
+const WARNINGS_CACHE_KEY = "casa-hanas:warnings-cache:v1";
+
+type CachedWarnings = { data: WarningsData; fetchedAt: number };
+
+function readWarningsCache(): CachedWarnings | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(WARNINGS_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CachedWarnings) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeWarningsCache(entry: CachedWarnings) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(WARNINGS_CACHE_KEY, JSON.stringify(entry));
+  } catch {}
+}
+
+function normalizeLevel(v: unknown): WeatherWarningLevel | null {
+  const s = String(v ?? "").toLowerCase();
+  if (s.includes("red") || s.includes("roșu") || s.includes("rosu")) return "red";
+  if (s.includes("orange") || s.includes("portocal")) return "orange";
+  if (s.includes("yellow") || s.includes("galben")) return "yellow";
+  return null;
+}
+
+async function fetchWarningsFromServer(): Promise<WarningsData> {
+  const res = await fetch(`${WARNINGS_URL}?t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`warnings.json HTTP ${res.status}`);
+  const raw = (await res.json()) as Partial<WarningsData> & { warnings?: unknown[] };
+  const warnings: WeatherWarning[] = (raw.warnings ?? [])
+    .map((w) => {
+      const o = w as Record<string, unknown>;
+      const level = normalizeLevel(o.level ?? o.severity ?? o.color);
+      if (!level) return null;
+      return {
+        level,
+        event: String(o.event ?? o.title ?? "Avertizare meteo"),
+        from: o.from ? String(o.from) : undefined,
+        until: o.until ? String(o.until) : undefined,
+        text: o.text ? String(o.text) : undefined,
+      } as WeatherWarning;
+    })
+    .filter(Boolean) as WeatherWarning[];
+  // cel mai sever primul
+  const rank = { red: 0, orange: 1, yellow: 2 } as const;
+  warnings.sort((a, b) => rank[a.level] - rank[b.level]);
+  return { area: raw.area ?? "Bihor", warnings };
+}
+
+export async function getWarnings(): Promise<WarningsData> {
+  const cached = readWarningsCache();
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < WARNINGS_TTL_MS) return cached.data;
+  try {
+    const data = await fetchWarningsFromServer();
+    writeWarningsCache({ data, fetchedAt: now });
+    return data;
+  } catch (err) {
+    if (cached) return cached.data;
+    // fără fișier pe server: nicio avertizare (nu blocăm pagina)
+    return { area: "Bihor", warnings: [] };
+  }
+}

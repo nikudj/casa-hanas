@@ -191,7 +191,8 @@ export async function getWeather(city: string = "Oradea"): Promise<WeatherData> 
 export type CalendarData = {
   date: string;
   info: string;
-  titles: { text: string; highlight: boolean }[];
+  // color: the colour the calendar website itself uses for the title (missing in older files)
+  titles: { text: string; highlight: boolean; color?: "red" | "blue" | "black" }[];
 };
 
 const CALENDAR_TTL_MS = 24 * 60 * 60 * 1000;

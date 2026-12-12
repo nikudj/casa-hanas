@@ -447,11 +447,15 @@ function CalendarCardInner(data: import("@/lib/vreme.functions").CalendarData) {
       </div>
       <ul className="calendar-card-list">
         {data.titles.map((t, i) => {
-          const tone = /\(✝\)|duminic[aă]/i.test(t.text)
-            ? "red"
-            : /✝/.test(t.text)
-              ? "blue"
-              : "black";
+          // Prefer the colour read from the calendar website; fall back to the symbols for older files.
+          const tone =
+            t.color === "red" || t.color === "blue" || t.color === "black"
+              ? t.color
+              : /\(✝\)|duminic[aă]/i.test(t.text)
+                ? "red"
+                : /✝/.test(t.text)
+                  ? "blue"
+                  : "black";
           return (
             <li key={i} className={`calendar-title tone-${tone}`}>
               {t.text}

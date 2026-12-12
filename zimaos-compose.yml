@@ -1,8 +1,8 @@
 name: casa-hanas
 services:
   casa-hanas:
-    # Replace this with the address shown by the successful GitHub Actions run.
-    image: ghcr.io/YOUR-GITHUB-OWNER/YOUR-REPOSITORY:latest
+    # Available after the first successful GitHub Actions publication.
+    image: ghcr.io/nikudj/casa-hanas:latest
     restart: unless-stopped
     ports:
       - "8090:8080"

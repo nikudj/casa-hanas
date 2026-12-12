@@ -13,9 +13,9 @@ The Windows share `\\192.168.5.50\ZimaOS-HD\AppData\screensaver\dist\images` cor
 
 ## First publication on GitHub
 
-1. Ensure this project's updated code has reached its linked GitHub repository. If it is not linked, connect it in Lovable's Project settings → Git.
+1. Ensure this project's updated code has reached your repository [nikudj/Casa-hanas](https://github.com/nikudj/Casa-hanas). If it is not linked, connect it in Lovable's Project settings → Git.
 2. In that repository, open **Actions → Publish Casa HANAS app → Run workflow**. Select the branch containing these files.
-3. Wait for a successful run. Its summary shows the exact image address: `ghcr.io/<owner>/<repository>:latest`, using lowercase names. The image is not available until this succeeds.
+3. Wait for a successful run. Its summary should show `ghcr.io/nikudj/casa-hanas:latest`. The image is not available until this succeeds.
 4. In your GitHub profile or organization, open **Packages**, select this app's package, and make the package **Public** for installation without a registry login. Your repository can stay private, but anyone can download the compiled app image. Do not put personal photos, private keys, or private information in the source; local NAS photos and JSON files are not included in the image.
 
 GitHub uses its workflow token to publish; no token needs to be copied into Lovable. Actions and Packages must be permitted by your account. Private repositories may use billable Actions minutes depending on your plan.
@@ -24,7 +24,7 @@ GitHub uses its workflow token to publish; no token needs to be copied into Lova
 
 1. Create `/DATA/AppData/screensaver/data`. Leave your current photo folder untouched.
 2. Optional but recommended: copy your working `calendar.json`, `weather.json`, and `warnings.json` from Node-RED's data folder into the new data folder. This gives the app a previous successful copy if a source is temporarily unavailable.
-3. Open `zimaos-compose.yml` and replace **only** `ghcr.io/YOUR-GITHUB-OWNER/YOUR-REPOSITORY:latest` with the exact lowercase image address from the successful workflow summary. This is a template, not an already-published image address.
+3. Download the updated root `zimaos-compose.yml` from GitHub using **Download raw file**. It already uses `ghcr.io/nikudj/casa-hanas:latest`; confirm that the workflow summary shows that address before installation.
 4. Import that file through ZimaOS's custom app installation / Docker Compose import. Names of these controls vary by ZimaOS version. Check that host port **8090** is free; change the host side if needed, keeping container port **8080**.
 5. Install and open:
    - Slideshow: `http://192.168.5.50:8090/`

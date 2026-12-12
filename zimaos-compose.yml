@@ -1,0 +1,36 @@
+name: casa-hanas
+services:
+  casa-hanas:
+    # Replace this with the address shown by the successful GitHub Actions run.
+    image: ghcr.io/YOUR-GITHUB-OWNER/YOUR-REPOSITORY:latest
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      TZ: Europe/Bucharest
+      WU_STATION: IORADE18
+    volumes:
+      - /DATA/AppData/screensaver/data:/app/data
+      - /DATA/AppData/screensaver/dist/images:/app/images:ro
+    stop_grace_period: 30s
+    x-casaos:
+      ports:
+        - container: "8080"
+          description:
+            en_us: Casa HANAS screensaver
+      volumes:
+        - container: /app/data
+          description:
+            en_us: Calendar, weather and warning files
+        - container: /app/images
+          description:
+            en_us: Existing NAS photos (read-only)
+x-casaos:
+  title:
+    en_us: Casa HANAS
+  category: Utilities
+  port_map: "8090"
+  scheme: http
+  index: /
+  description:
+    en_us: Photo screensaver with daily Orthodox calendar, hourly weather and Bihor warnings.

@@ -27,3 +27,7 @@ This flow fetches the Orthodox daily calendar from **Doxologia** once a day and 
 The screensaver now reads calendar data from `/calendar.json` (the root of the screensaver site). After rebuilding the app, copy the `dist/client` contents to the NAS as usual. The `calendar.json` file will be recreated by Node-RED automatically.
 
 If you want to force a fresh fetch, click the inject node in Node-RED or redeploy the flow.
+
+## Alternative: one ZimaOS app, no Node-RED
+
+For a Docker app that serves the screensaver and refreshes all three data files itself, see [the ZimaOS app instructions](../zima-app/README.md) and the root `zimaos-compose.yml`. This keeps your existing photos and supports manual updates from GitHub-prepared images. Keep the Node-RED setup until you have verified the new app on your NAS.

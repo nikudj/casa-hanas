@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+.oj-cache
+.lovable
+.env*
+**/__pycache__
+**/*.pyc
+public/images/*
+!public/images/README.txt
+!public/images/manifest.json

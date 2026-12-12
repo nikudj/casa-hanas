@@ -24,6 +24,7 @@ const WU_STATION = "IORADE18"; // Oradea PWS requested by the user
 const STATION_MAX_AGE_MS = 90 * 60 * 1000; // older station readings count as offline
 
 const WEATHER_URL = "/weather.json";
+const WEATHER_FILE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // hourly file older than this is ignored
 const WEATHER_TTL_MS = 60 * 60 * 1000; // 1 hour
 const WEATHER_CACHE_KEY = "casa-hanas:weather-cache:v1";
 
@@ -49,7 +50,12 @@ function writeWeatherCache(entry: CachedWeather) {
 async function fetchWeatherFromServer(): Promise<WeatherData> {
   const res = await fetch(`${WEATHER_URL}?t=${Date.now()}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`weather.json HTTP ${res.status}`);
-  return (await res.json()) as WeatherData;
+  const data = (await res.json()) as WeatherData & { updated?: string };
+  // The hourly job stamps the file; if it stopped running, don't present old values as current.
+  if (data.updated && Date.now() - new Date(data.updated).getTime() > WEATHER_FILE_MAX_AGE_MS) {
+    throw new Error("weather.json is stale");
+  }
+  return data;
 }
 
 async function fetchWeatherLive(city: string): Promise<WeatherData> {

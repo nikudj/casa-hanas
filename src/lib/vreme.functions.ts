@@ -21,6 +21,8 @@ export type WeatherData = {
 const WU_KEY = "e1f10a1e78da46f5b10a1e78da96f525";
 const WU_STATION = "IORADE18"; // Oradea PWS requested by the user
 
+const STATION_MAX_AGE_MS = 90 * 60 * 1000; // older station readings count as offline
+
 const WEATHER_URL = "/weather.json";
 const WEATHER_TTL_MS = 60 * 60 * 1000; // 1 hour
 const WEATHER_CACHE_KEY = "casa-hanas:weather-cache:v1";
@@ -57,8 +59,10 @@ async function fetchWeatherLive(city: string): Promise<WeatherData> {
     { cache: "no-store" },
   );
   if (!obsRes.ok) throw new Error(`PWS HTTP ${obsRes.status}`);
-  const obsJson = (await obsRes.json()) as {
+  // An offline station answers with an empty body (204) or keeps repeating its last reading.
+  const obsJson = (obsRes.status === 204 ? { observations: [] } : await obsRes.json()) as {
     observations: Array<{
+      obsTimeUtc?: string;
       neighborhood?: string;
       lat: number;
       lon: number;
@@ -73,8 +77,36 @@ async function fetchWeatherLive(city: string): Promise<WeatherData> {
       };
     }>;
   };
-  const obs = obsJson.observations?.[0];
-  if (!obs) throw new Error("PWS: no observations");
+  const stationObs = obsJson.observations?.[0];
+  if (!stationObs) throw new Error("PWS: no observations");
+  let obs = stationObs;
+  const ageMs = stationObs.obsTimeUtc ? Date.now() - new Date(stationObs.obsTimeUtc).getTime() : 0;
+  if (ageMs > STATION_MAX_AGE_MS) {
+    // Station stopped reporting: use the area's current conditions instead of its frozen reading.
+    const curRes = await fetch(
+      `https://api.weather.com/v3/wx/observations/current?geocode=${stationObs.lat.toFixed(3)},${stationObs.lon.toFixed(3)}` +
+        `&format=json&units=m&language=ro-RO&apiKey=${WU_KEY}`,
+      { cache: "no-store" },
+    );
+    if (!curRes.ok) throw new Error(`Current conditions HTTP ${curRes.status}`);
+    const cur = (await curRes.json()) as {
+      temperature: number;
+      temperatureFeelsLike: number;
+      relativeHumidity: number;
+      windSpeed: number;
+    };
+    obs = {
+      ...stationObs,
+      humidity: cur.relativeHumidity,
+      metric: {
+        ...stationObs.metric,
+        temp: cur.temperature,
+        heatIndex: cur.temperatureFeelsLike,
+        windChill: cur.temperatureFeelsLike,
+        windSpeed: cur.windSpeed,
+      },
+    };
+  }
 
   // 2) 5-day forecast (with day/night dayparts) from Wunderground using the station's coords.
   const fcRes = await fetch(

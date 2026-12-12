@@ -4,14 +4,20 @@
     "type": "tab",
     "label": "Weather Casa HANAS",
     "disabled": false,
-    "info": "Fetches Wunderground current conditions (PWS IORADE18) + 5-day forecast once an hour and writes /data/weather.json for the screensaver tablets."
+    "info": "Every hour: reads station IORADE18, the area's current conditions and the 5-day forecast, then writes /data/weather.json. If the station has not reported for more than 90 minutes (offline), the area's current conditions are used instead, so the values never freeze."
   },
   {
     "id": "inject-weather",
     "type": "inject",
     "z": "tab-weather",
     "name": "hourly + on deploy",
-    "props": [{ "p": "payload", "v": "", "vt": "date" }],
+    "props": [
+      {
+        "p": "payload",
+        "v": "",
+        "vt": "date"
+      }
+    ],
     "repeat": "3600",
     "crontab": "",
     "once": true,
@@ -19,7 +25,11 @@
     "topic": "",
     "x": 150,
     "y": 80,
-    "wires": [["http-pws"]]
+    "wires": [
+      [
+        "http-pws"
+      ]
+    ]
   },
   {
     "id": "http-pws",
@@ -39,20 +49,69 @@
     "headers": [],
     "x": 360,
     "y": 80,
-    "wires": [["build-fc-url"]]
+    "wires": [
+      [
+        "check-station"
+      ]
+    ]
+  },
+  {
+    "id": "check-station",
+    "type": "function",
+    "z": "tab-weather",
+    "name": "Check station is fresh",
+    "func": "const obs = msg.payload && msg.payload.observations ? msg.payload.observations[0] : null;\nconst MAX_AGE_MIN = 90;\nlet fresh = false;\nif (obs && obs.obsTimeUtc) {\n  const ageMin = (Date.now() - new Date(obs.obsTimeUtc).getTime()) / 60000;\n  fresh = ageMin >= 0 && ageMin <= MAX_AGE_MIN;\n  if (!fresh) node.warn('Station IORADE18 is stale: last report ' + obs.obsTimeUtc + ' (' + Math.round(ageMin) + ' min ago). Using area conditions instead.');\n} else {\n  node.warn('Station IORADE18 returned no observation (HTTP ' + msg.statusCode + '). Using area conditions instead.');\n}\nmsg.obs = fresh ? obs : null;\nmsg.stationTime = obs && obs.obsTimeUtc ? obs.obsTimeUtc : null;\n// Oradea centre is used when the station gives no coordinates.\nconst lat = (obs && typeof obs.lat === 'number' ? obs.lat : 47.047).toFixed(3);\nconst lon = (obs && typeof obs.lon === 'number' ? obs.lon : 21.919).toFixed(3);\nmsg.geocode = lat + ',' + lon;\nmsg.url = 'https://api.weather.com/v3/wx/observations/current?geocode=' + msg.geocode + '&format=json&units=m&language=ro-RO&apiKey=e1f10a1e78da46f5b10a1e78da96f525';\nmsg.payload = '';\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "libs": [],
+    "x": 360,
+    "y": 160,
+    "wires": [
+      [
+        "http-area"
+      ]
+    ]
+  },
+  {
+    "id": "http-area",
+    "type": "http request",
+    "z": "tab-weather",
+    "name": "Fetch area conditions",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 570,
+    "y": 160,
+    "wires": [
+      [
+        "build-fc-url"
+      ]
+    ]
   },
   {
     "id": "build-fc-url",
     "type": "function",
     "z": "tab-weather",
     "name": "Build forecast URL",
-    "func": "const obs = msg.payload?.observations?.[0];\nif (!obs) { node.error('PWS: no observation', msg); return null; }\nmsg.obs = obs;\nconst lat = obs.lat.toFixed(3);\nconst lon = obs.lon.toFixed(3);\nmsg.url = `https://api.weather.com/v3/wx/forecast/daily/5day?geocode=${lat},${lon}&format=json&units=m&language=ro-RO&apiKey=e1f10a1e78da46f5b10a1e78da96f525`;\nreturn msg;\n",
+    "func": "const cur = msg.payload && typeof msg.payload === 'object' && typeof msg.payload.temperature === 'number' ? msg.payload : null;\nmsg.cur = cur;\nif (!msg.obs && !cur) {\n  node.error('Weather: neither the station nor the area conditions answered (HTTP ' + msg.statusCode + '). weather.json was not updated.', msg);\n  return null;\n}\nmsg.url = 'https://api.weather.com/v3/wx/forecast/daily/5day?geocode=' + msg.geocode + '&format=json&units=m&language=ro-RO&apiKey=e1f10a1e78da46f5b10a1e78da96f525';\nmsg.payload = '';\nreturn msg;\n",
     "outputs": 1,
     "noerr": 0,
     "libs": [],
-    "x": 570,
-    "y": 80,
-    "wires": [["http-forecast"]]
+    "x": 770,
+    "y": 160,
+    "wires": [
+      [
+        "http-forecast"
+      ]
+    ]
   },
   {
     "id": "http-forecast",
@@ -70,22 +129,31 @@
     "authType": "",
     "senderr": false,
     "headers": [],
-    "x": 770,
-    "y": 80,
-    "wires": [["build-weather"]]
+    "x": 360,
+    "y": 240,
+    "wires": [
+      [
+        "build-weather"
+      ]
+    ]
   },
   {
     "id": "build-weather",
     "type": "function",
     "z": "tab-weather",
     "name": "Build weather.json",
-    "func": "const fc = msg.payload || {};\nconst obs = msg.obs;\nconst dayIcons = fc.daypart?.[0]?.iconCode ?? [];\nconst dailyIcon = (i) => {\n  const d = dayIcons[i*2];\n  const n = dayIcons[i*2+1];\n  return (d ?? n ?? 44);\n};\nconst hour = new Date().getHours();\nconst currentIcon = (hour >= 6 && hour < 20 ? (dayIcons[0] ?? dayIcons[1]) : (dayIcons[1] ?? dayIcons[0])) ?? 44;\nconst daily = (fc.validTimeLocal ?? []).slice(0,4).map((t,i) => ({\n  date: t,\n  tmax: fc.temperatureMax?.[i] ?? obs.metric.temp,\n  tmin: fc.temperatureMin?.[i] ?? obs.metric.temp,\n  code: dailyIcon(i),\n}));\nconst data = {\n  city: obs.neighborhood || 'Oradea',\n  current: {\n    temp: obs.metric.temp,\n    feels: obs.metric.heatIndex ?? obs.metric.windChill ?? obs.metric.temp,\n    humidity: obs.humidity,\n    wind: obs.metric.windSpeed,\n    code: currentIcon,\n  },\n  daily,\n};\nmsg.payload = JSON.stringify(data, null, 2);\nmsg.filename = '/data/weather.json';\nreturn msg;\n",
+    "func": "const fc = msg.payload && typeof msg.payload === 'object' ? msg.payload : {};\nconst obs = msg.obs;   // fresh station reading, or null\nconst cur = msg.cur;   // area current conditions, or null\nconst dayIcons = (fc.daypart && fc.daypart[0] && fc.daypart[0].iconCode) || [];\nconst pick = (...v) => v.find((x) => x !== null && x !== undefined);\nconst dailyIcon = (i) => pick(dayIcons[i*2], dayIcons[i*2+1], 44);\nconst hour = new Date().getHours();\nconst fcIcon = hour >= 6 && hour < 20 ? pick(dayIcons[0], dayIcons[1]) : pick(dayIcons[1], dayIcons[0]);\nconst current = obs ? {\n  temp: obs.metric.temp,\n  feels: pick(obs.metric.heatIndex, obs.metric.windChill, obs.metric.temp),\n  humidity: obs.humidity,\n  wind: obs.metric.windSpeed,\n  code: pick(cur && cur.iconCode, fcIcon, 44),\n} : {\n  temp: cur.temperature,\n  feels: pick(cur.temperatureFeelsLike, cur.temperature),\n  humidity: cur.relativeHumidity,\n  wind: cur.windSpeed,\n  code: pick(cur.iconCode, fcIcon, 44),\n};\nconst daily = (fc.validTimeLocal || []).slice(0,4).map((t,i) => ({\n  date: t,\n  tmax: pick(fc.temperatureMax && fc.temperatureMax[i], current.temp),\n  tmin: pick(fc.temperatureMin && fc.temperatureMin[i], current.temp),\n  code: dailyIcon(i),\n}));\nif (!daily.length) node.warn('Forecast did not answer (HTTP ' + msg.statusCode + '); writing current conditions only.');\nconst data = {\n  city: (obs && obs.neighborhood) || 'Oradea',\n  updated: new Date().toISOString(),\n  source: obs ? 'station IORADE18' : 'area conditions (station offline)',\n  observedAt: obs ? obs.obsTimeUtc : (cur.validTimeUtc ? new Date(cur.validTimeUtc * 1000).toISOString() : null),\n  stationLastReport: msg.stationTime,\n  current,\n  daily,\n};\nnode.status({ fill: obs ? 'green' : 'yellow', shape: 'dot', text: data.source + ' ' + current.temp + '°C' });\nmsg.payload = JSON.stringify(data, null, 2);\nmsg.filename = '/data/weather.json';\nreturn msg;\n",
     "outputs": 1,
     "noerr": 0,
     "libs": [],
-    "x": 980,
-    "y": 80,
-    "wires": [["file-weather", "debug-weather"]]
+    "x": 570,
+    "y": 240,
+    "wires": [
+      [
+        "file-weather",
+        "debug-weather"
+      ]
+    ]
   },
   {
     "id": "file-weather",
@@ -97,8 +165,8 @@
     "createDir": true,
     "overwriteFile": "true",
     "encoding": "utf8",
-    "x": 1190,
-    "y": 80,
+    "x": 790,
+    "y": 240,
     "wires": []
   },
   {
@@ -112,8 +180,8 @@
     "tostatus": false,
     "complete": "payload",
     "targetType": "msg",
-    "x": 1190,
-    "y": 130,
+    "x": 790,
+    "y": 290,
     "wires": []
   }
 ]

@@ -26,6 +26,11 @@ services:
           description:
             en_us: Existing NAS photos (read-only)
 x-casaos:
+  main: casa-hanas
+  architectures:
+    - amd64
+    - arm64
+  icon: https://raw.githubusercontent.com/nikudj/Casa-hanas/main/src/assets/casa-hanas-logo-v3.png
   title:
     en_us: Casa HANAS
   category: Utilities

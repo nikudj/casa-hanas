@@ -26,6 +26,7 @@ GitHub uses its workflow token to publish; no token needs to be copied into Lova
 2. Optional but recommended: copy your working `calendar.json`, `weather.json`, and `warnings.json` from Node-RED's data folder into the new data folder. This gives the app a previous successful copy if a source is temporarily unavailable.
 3. Download the updated root `zimaos-compose.yml` from GitHub using **Download raw file**. It already uses `ghcr.io/nikudj/casa-hanas:latest`; confirm that the workflow summary shows that address before installation.
 4. Import that file through ZimaOS's custom app installation / Docker Compose import. Names of these controls vary by ZimaOS version. Check that host port **8090** is free; change the host side if needed, keeping container port **8080**.
+   The file identifies `casa-hanas` as the main app and sets its dashboard icon to the existing `casa-hanas-logo-v3.png` in the public GitHub repository. ZimaOS needs internet access to load that icon.
 5. Install and open:
    - Slideshow: `http://192.168.5.50:8090/`
    - Calendar and weather: `http://192.168.5.50:8090/vreme`
@@ -34,6 +35,8 @@ GitHub uses its workflow token to publish; no token needs to be copied into Lova
 6. Check that pictures and fresh JSON data appear. Then disable the old Node-RED flows and update the tablets' WallPanel addresses. Existing slideshow URL parameters are unchanged. No manifest is necessary: the app provides directory listings for `/images/`.
 
 You may leave the old Nginx app running during testing. If you use Nginx Proxy Manager, point it to the new app's host port when ready. Keep this app on your home network: it has no sign-in, and its photographs are accessible to anyone who can reach it. Do not port-forward it to the public internet.
+
+If installation fails with `lookup ghcr.1panel.live: no such host`, the failing address is a ZimaOS registry proxy, not the image address in this Compose file. Changing the icon or re-importing the YAML does not fix that download failure. On the ZimaOS terminal, run `sudo docker pull ghcr.io/nikudj/casa-hanas:latest` to check the direct download; if it succeeds, retry the import. Otherwise use that command's error to diagnose registry access or image publication. Keep the existing NAS folders intact.
 
 ## Manual updates
 

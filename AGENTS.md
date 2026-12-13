@@ -7,3 +7,4 @@
 - Set ZimaOS dashboard branding in the root Compose x-casaos metadata using the existing public logo URL, so import needs no running app to fetch its icon.
 - Replace JSON files atomically only after successful parsing and validation; failed source requests preserve previous files and retry without logging credential-bearing URLs.
 - Cover local refresh rules and parsers with Python unittest tests in zima-app, executed by the publication workflow before packaging.
+- Keep weather provider fallback in the ZimaOS refresh job, converting WMO icons to the existing TWC schema so tablets only read the same local JSON.

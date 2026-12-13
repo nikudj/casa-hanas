@@ -61,13 +61,13 @@ Every publication also has a tag matching its GitHub commit ID. To roll back, re
 - Bihor warnings: once on startup and every 15 minutes.
 - Failed jobs retry after five minutes; other jobs continue. Jobs run sequentially with request timeouts.
 - Successful results replace files atomically, so tablets never read half-written JSON. Failures retain the last successful file and do not give it a new timestamp. First-time files appear only after a successful source request, unless you copied previous files.
-- The weather station is `IORADE18`. Station observations older than 90 minutes fall back to fresh area conditions; stale area readings are rejected too. `weather.json` includes its source and observation time.
+- The weather station is `IORADE18`. Station observations older than 90 minutes fall back to fresh Weather Underground area conditions. If both are unavailable or stale, Open-Meteo supplies current weather and four forecast days for Oradea (47.047, 21.919). Missing primary forecasts can also use Open-Meteo without replacing valid station observations. The backup runs on the server, not the tablets, and uses the existing JSON format and icon codes. `weather.json` includes its source, observation time and Open-Meteo attribution when applicable.
 - Calendar colours come from Doxologia's red/blue classes, unmarked titles remain black, Hărți/Harți entries are excluded, and highlighted feasts/Sundays come first.
 - Warnings come from the Meteoalarm Romania Atom feed, filtered to Bihor and sorted red/orange/yellow, excluding expired entries at each successful refresh.
 
 The existing browser refresh intervals and offline cache behaviour remain unchanged. Data-file refreshes are independent of application updates. A failed warnings request preserves the previous file, so previously cached alerts can remain visible until a successful refresh; verify the JSON `updatedAt` if a source outage lasts.
 
-The Weather Underground web key already used by this project remains the default. If that service rejects or throttles it, the container cannot create new weather data. You can configure `WU_API_KEY` in the app environment with a working key; never commit private keys. Inspect app logs for which refresh failed; credential-bearing request URLs are not logged. Doxologia may also reject requests from some hosts; verify it on ZimaOS before removing Node-RED.
+The Weather Underground web key already used by this project remains the default. If that service rejects or throttles it, the container tries [Open-Meteo](https://open-meteo.com/en/docs), which needs no key for this personal-use setup. If both sources fail validation, the previous file remains unchanged and the job retries after five minutes. You can configure `WU_API_KEY` in the app environment with a working key; never commit private keys. Inspect app logs for the chosen weather source or failed refresh; credential-bearing request URLs are not logged. Doxologia may also reject requests from some hosts; verify it on ZimaOS before removing Node-RED.
 
 ## Checks
 
@@ -81,4 +81,4 @@ A Docker runtime is not available in the Lovable workspace, so the image build/s
 
 ## Workspace verification
 
-The static frontend build passed. All 15 Python tests passed. Browser checks exercised a WebP photo from a mounted folder and the `/vreme` page with locally served fixture JSON, and the existing Lovable preview still rendered. Live calendar and Meteoalarm warning refreshes succeeded with the new host. Live Weather Underground refresh did not produce usable current weather; it remains to be verified on the NAS. These checks do not confirm Docker image publication or startup on ZimaOS.
+The earlier static frontend and local-host checks passed, including the slideshow, calendar and warnings. The weather-backup update passed all 20 Python tests, including source priority, backup creation, forecast-only fallback and preservation of files on failure. A live refresh created `weather.json` using Open-Meteo while Weather Underground rejected requests. A browser check displayed that real generated weather file through intercepted JSON requests without the weather error. These checks do not confirm Docker image publication or the updated app on ZimaOS; download the new image, then check `/weather.json` and `/vreme` on the NAS.

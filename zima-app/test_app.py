@@ -35,6 +35,59 @@ class CalendarTests(unittest.TestCase):
 
 
 class WeatherTests(unittest.TestCase):
+    def backup(self):
+        return {'current': {'time': NOW.timestamp(), 'temperature_2m': 3,
+                'apparent_temperature': -1, 'relative_humidity_2m': 81,
+                'wind_speed_10m': 15, 'weather_code': 3, 'is_day': 1},
+                'daily': {'time': [(NOW + timedelta(days=i)).timestamp() for i in range(4)],
+                          'temperature_2m_max': [6]*4, 'temperature_2m_min': [-2]*4,
+                          'weather_code': [3, 61, 71, 95]}}
+
+    def test_backup_creates_file_when_weather_underground_rejects_requests(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, 'DATA', Path(folder)), patch.object(app, 'now', return_value=NOW), patch.object(app, 'optional_weather', return_value={}), patch.object(app, 'fetch', return_value=self.backup()):
+            app.update_weather()
+            result = json.loads((Path(folder) / 'weather.json').read_text())
+            self.assertEqual(result['current'], {'temp': 3, 'feels': -1, 'humidity': 81, 'wind': 15, 'code': 26})
+            self.assertEqual(result['source'], 'Open-Meteo (Weather Underground unavailable)')
+            self.assertEqual([d['code'] for d in result['daily']], [26, 12, 14, 4])
+            self.assertEqual(len(result['daily']), 4)
+
+    def test_primary_weather_does_not_call_backup_when_complete(self):
+        forecast = {'validTimeLocal': ['day0', 'day1', 'day2', 'day3']}
+        with patch.object(app, 'now', return_value=NOW), patch.object(app, 'optional_weather', side_effect=[{'observations': [self.station(10)]}, self.area(), forecast]), patch.object(app, 'fetch') as fetch, patch.object(app, 'save') as save:
+            app.update_weather()
+            fetch.assert_not_called()
+            self.assertEqual(save.call_args.args[1]['current']['temp'], 8)
+
+    def test_backup_forecast_keeps_primary_observation(self):
+        with patch.object(app, 'now', return_value=NOW), patch.object(app, 'optional_weather', side_effect=[{'observations': [self.station(10)]}, self.area(), {}]), patch.object(app, 'fetch', return_value=self.backup()), patch.object(app, 'save') as save:
+            app.update_weather()
+            result = save.call_args.args[1]
+            self.assertEqual(result['current']['temp'], 8)
+            self.assertEqual(result['forecastSource'], 'Open-Meteo')
+            self.assertEqual(len(result['daily']), 4)
+
+    def test_failed_backup_preserves_existing_file(self):
+        for mode in ('stale', 'missing', 'request_failure'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder, patch.object(app, 'DATA', Path(folder)), patch.object(app, 'now', return_value=NOW), patch.object(app, 'optional_weather', return_value={}):
+                app.save('weather.json', {'updated': 'previous'})
+                backup = self.backup()
+                if mode == 'stale':
+                    backup['current']['time'] -= 5401
+                if mode == 'missing':
+                    backup['daily']['temperature_2m_max'] = []
+                with patch.object(app, 'fetch', side_effect=ValueError('unavailable') if mode == 'request_failure' else None, return_value=backup):
+                    with self.assertRaises(ValueError):
+                        app.update_weather()
+                self.assertEqual(json.loads((Path(folder) / 'weather.json').read_text()), {'updated': 'previous'})
+
+    def test_backup_icons_use_existing_day_and_night_codes(self):
+        self.assertEqual(app.weather_icon(0, True), 32)
+        self.assertEqual(app.weather_icon(0, False), 31)
+        self.assertEqual(app.weather_icon(2, False), 29)
+        self.assertEqual(app.weather_icon(99), 35)
+        self.assertEqual(app.weather_icon(999), 44)
+
     def station(self, age):
         return {'obsTimeUtc': (NOW - timedelta(minutes=age)).isoformat(), 'neighborhood': 'Oradea PWS', 'humidity': 70, 'metric': {'temp': 8, 'windSpeed': 5, 'heatIndex': 7}}
 

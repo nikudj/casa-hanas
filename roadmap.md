@@ -6,4 +6,5 @@
 - [x] Configure the confirmed repository nikudj/Casa-hanas and lowercase image address ghcr.io/nikudj/casa-hanas:latest.
 - [ ] Verify image publication and installation on the user's ZimaOS — requires the user's GitHub and server.
 
-- [ ] Verify live Weather Underground refresh — the source did not supply usable current weather during the workspace check; verify on ZimaOS with a working key.
+- [x] Add server-side Open-Meteo fallback while preserving Weather Underground priority and existing JSON format.
+- [ ] Verify the updated weather file on the user's ZimaOS — requires downloading the new image on the NAS.

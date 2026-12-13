@@ -160,9 +160,60 @@ def weather_url(path, **params):
 
 def optional_weather(url):
     try:
-        return fetch(url, True)
+        result = fetch(url, True)
+        return result if isinstance(result, dict) else {}
     except Exception:
         return {}
+
+
+def open_meteo_url():
+    return 'https://api.open-meteo.com/v1/forecast?' + urlencode({
+        'latitude': 47.047, 'longitude': 21.919,
+        'current': 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
+        'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
+        'timezone': 'Europe/Bucharest', 'timeformat': 'unixtime', 'forecast_days': 4,
+        'wind_speed_unit': 'kmh', 'temperature_unit': 'celsius',
+    })
+
+
+def weather_icon(code, is_day=True):
+    # Convert WMO codes to the TWC codes already understood by the tablets.
+    return {0: 32 if is_day else 31, 1: 34 if is_day else 33,
+            2: 30 if is_day else 29, 3: 26, 45: 20, 48: 20,
+            51: 9, 53: 9, 55: 9, 56: 8, 57: 8,
+            61: 12, 63: 12, 65: 40, 66: 10, 67: 10,
+            71: 14, 73: 16, 75: 43, 77: 13, 80: 11, 81: 11,
+            82: 40, 85: 42, 86: 42, 95: 4, 96: 35, 99: 35}.get(code, 44)
+
+
+def build_open_meteo(data, current_time):
+    current = data.get('current') or {}
+    required = ('time', 'temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'wind_speed_10m', 'weather_code')
+    if not all(number(current.get(key)) for key in required):
+        raise ValueError('No usable Open-Meteo current weather')
+    observed = datetime.fromtimestamp(current['time'], timezone.utc).isoformat()
+    if not fresh(observed, current_time):
+        raise ValueError('Open-Meteo weather is stale')
+    daily = data.get('daily') or {}
+    times = daily.get('time') or []
+    maximum = daily.get('temperature_2m_max') or []
+    minimum = daily.get('temperature_2m_min') or []
+    codes = daily.get('weather_code') or []
+    if len(times) < 4 or any(len(values) < 4 for values in (maximum, minimum, codes)):
+        raise ValueError('Open-Meteo forecast is incomplete')
+    days = []
+    for i in range(4):
+        if not all(number(value) for value in (times[i], maximum[i], minimum[i], codes[i])):
+            raise ValueError('Open-Meteo forecast is invalid')
+        days.append({'date': datetime.fromtimestamp(times[i], RO).isoformat(),
+                     'tmax': maximum[i], 'tmin': minimum[i], 'code': weather_icon(codes[i])})
+    return {'city': 'Oradea', 'updated': current_time.isoformat(), 'observedAt': observed,
+            'source': 'Open-Meteo (Weather Underground unavailable)',
+            'attribution': 'Weather data by Open-Meteo.com (CC BY 4.0)',
+            'current': {'temp': current['temperature_2m'], 'feels': current['apparent_temperature'],
+                        'humidity': current['relative_humidity_2m'], 'wind': current['wind_speed_10m'],
+                        'code': weather_icon(current['weather_code'], current.get('is_day') == 1)},
+            'daily': days}
 
 
 def update_weather():
@@ -173,7 +224,23 @@ def update_weather():
     geocode = f'{lat:.3f},{lon:.3f}' if number(lat) and number(lon) else '47.047,21.919'
     area = optional_weather(weather_url('v3/wx/observations/current', geocode=geocode, language='ro-RO'))
     forecast = optional_weather(weather_url('v3/wx/forecast/daily/5day', geocode=geocode, language='ro-RO'))
-    save('weather.json', build_weather(station, area, forecast, now()))
+    current_time = now()
+    try:
+        result = build_weather(station, area, forecast, current_time)
+    except ValueError:
+        result = build_open_meteo(fetch(open_meteo_url(), True), current_time)
+    else:
+        if len(result['daily']) < 4:
+            try:
+                backup = build_open_meteo(fetch(open_meteo_url(), True), current_time)
+                result['daily'] = backup['daily']
+                result['forecastSource'] = 'Open-Meteo'
+                result['attribution'] = backup['attribution']
+            except Exception:
+                # Valid primary observations remain usable if only forecast fails.
+                pass
+    save('weather.json', result)
+    logging.info('weather source: %s', result['source'])
 
 
 def parse_warnings(xml, current_time):
